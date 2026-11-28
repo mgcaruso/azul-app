@@ -33,6 +33,8 @@ public class AuthApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("RateLimit:SignupPerHour", "1000");
         // En cada pedido, para que "cerrar sesión en todos lados" se note sin esperar 5 minutos.
         builder.UseSetting("Session:SecurityStampCheckMinutes", "0");
+        // Start without the development sample providers, so each test controls which fichas exist.
+        builder.UseSetting("DevSeed:Enabled", "false");
 
         builder.ConfigureTestServices(services =>
             services.AddSingleton<IGoogleTokenValidator, FakeGoogleTokenValidator>());
