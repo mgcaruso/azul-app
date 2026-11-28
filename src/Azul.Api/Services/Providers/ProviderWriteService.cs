@@ -47,8 +47,7 @@ public class ProviderWriteService(
         // Se guarda junto con el Provider: un solo SaveChanges, una sola transacción.
         provider.Consents.Add(new ProviderConsent
         {
-            // Se firma con el teléfono que tenga: el WhatsApp o, si solo cargó fijo, el fijo.
-            PhoneHash = phoneHasher.Hash(provider.Contact.PhoneNumber ?? provider.Contact.CallPhone!),
+            PhoneHash = HashConsentPhone(provider),
             AcceptedAt = now
         });
 
@@ -69,6 +68,7 @@ public class ProviderWriteService(
         var provider = await dbContext.Providers
                            .Include(p => p.Offerings)
                            .Include(p => p.Contact)
+                           .Include(p => p.Consents.Where(c => c.RevokedAt == null))
                            .FirstOrDefaultAsync(p => p.Id == id)
                        ?? throw new NotFoundException("provider", id);
 
@@ -79,6 +79,7 @@ public class ProviderWriteService(
         var now = DateTime.UtcNow;
         ApplyFields(provider, providerSaveDto);
         provider.UpdatedAt = now;
+        RenewConsentIfPhoneChanged(provider, now);
 
         provider.Offerings.RemoveAll(po => !offeringIds.Contains(po.OfferingId));
         var currentIds = provider.Offerings.Select(po => po.OfferingId).ToList();
@@ -92,6 +93,14 @@ public class ProviderWriteService(
     // DELETE /api/providers/{id}
     public async Task DeleteAsync(int id)
     {
+        // Revoke and delete in one transaction: either both happen or neither does.
+        await using var transaction = await dbContext.Database.BeginTransactionAsync();
+
+        // The consent row is kept as a record (its ProviderId becomes NULL), so it must show it is no longer in force.
+        await dbContext.ProviderConsents
+            .Where(c => c.ProviderId == id && c.RevokedAt == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(c => c.RevokedAt, DateTime.UtcNow));
+
         var deletedRows = await dbContext.Providers
             .Where(p => p.Id == id)
             .ExecuteDeleteAsync();
@@ -101,6 +110,7 @@ public class ProviderWriteService(
             throw new NotFoundException("provider", id);
         }
 
+        await transaction.CommitAsync();
         logger.LogInformation("Ficha {ProviderId} borrada", id);
     }
 
@@ -211,6 +221,30 @@ public class ProviderWriteService(
                    .Select(ProviderProjections.ToDto(photoBaseUrl))
                    .FirstOrDefaultAsync()
                ?? throw new NotFoundException("provider", id);
+    }
+
+    // The consent is signed with the phone the provider has: WhatsApp or, if only a landline was given, the landline.
+    private string HashConsentPhone(Provider provider)
+        => phoneHasher.Hash(provider.Contact.PhoneNumber ?? provider.Contact.CallPhone!);
+
+    // A consent belongs to a phone number. If an edit changes that number, the old consent is revoked and a new one is
+    // recorded (the PUT requires AcceptedTerms, so the new number was accepted too). Expects the active consent loaded.
+    private void RenewConsentIfPhoneChanged(Provider provider, DateTime now)
+    {
+        var newHash = HashConsentPhone(provider);
+        var current = provider.Consents.SingleOrDefault();
+
+        if (current?.PhoneHash == newHash)
+        {
+            return;
+        }
+
+        if (current is not null)
+        {
+            current.RevokedAt = now;
+        }
+
+        provider.Consents.Add(new ProviderConsent { PhoneHash = newHash, AcceptedAt = now });
     }
 
     // Copia los datos del request (ya normalizado y validado) al Provider.
