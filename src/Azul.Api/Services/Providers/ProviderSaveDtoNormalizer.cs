@@ -14,7 +14,6 @@ public static class ProviderSaveDtoNormalizer
         dto.LastName = NormalizeName(dto.LastName);
         dto.DisplayName = NormalizeName(dto.DisplayName);
         dto.Description = Clean(dto.Description);
-        dto.PhotoKey = Clean(dto.PhotoKey);
         dto.Address = Clean(dto.Address);
         dto.Hours = Clean(dto.Hours);
         dto.PhoneNumber = NormalizePhone(dto.PhoneNumber);
