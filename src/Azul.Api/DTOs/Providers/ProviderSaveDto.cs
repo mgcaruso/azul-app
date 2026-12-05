@@ -27,6 +27,10 @@ public class ProviderSaveDto
 
     public List<int> OfferingIds { get; set; } = [];
 
+    // Services the owner could not find in the catalog (free text, at most 5). With at least one, OfferingIds can be empty.
+    // On edit, null keeps the current pending suggestions and an array replaces them (resolved ones are kept).
+    public List<string>? SuggestedServices { get; set; }
+
     // La casilla del formulario; con esto el service crea el ProviderConsent.
     public bool AcceptedTerms { get; set; }
 }

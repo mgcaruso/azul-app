@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Azul.Api.DTOs.Providers;
 using Azul.Api.Entities;
 using Azul.Api.Services.Providers;
+using Azul.Api.Services.Suggestions;
 using FluentValidation;
 using FluentValidation.Results;
 
@@ -15,6 +16,8 @@ public partial class ProviderSaveDtoValidator : AbstractValidator<ProviderSaveDt
     [GeneratedRegex(@"^\+549\d{10}$")] private static partial Regex ArgentineMobileRegex();
     [GeneratedRegex(@"^\+54[1-8]\d{9}$")] private static partial Regex ArgentineLandlineRegex();
     [GeneratedRegex(@"^[a-z0-9._]+$")] private static partial Regex InstagramRegex();
+
+    private const int MaxSuggestedServices = 5;
 
     public ProviderSaveDtoValidator()
     {
@@ -88,9 +91,20 @@ public partial class ProviderSaveDtoValidator : AbstractValidator<ProviderSaveDt
         RuleFor(x => x.AcceptedTerms)
             .Equal(true).WithMessage("Tenés que aceptar que publiquemos tus datos.");
 
+        // At least one service from the catalog or one suggested service.
         RuleFor(x => x.OfferingIds)
-            .NotEmpty().WithMessage("Tiene que ofrecer al menos un servicio.")
+            .NotEmpty().WithMessage("At least one service or one suggested service is required.")
+            .When(x => x.SuggestedServices is not { Count: > 0 });
+        RuleFor(x => x.OfferingIds)
             .Must(ids => ids.Distinct().Count() == ids.Count).WithMessage("Hay servicios repetidos.");
+
+        RuleFor(x => x.SuggestedServices)
+            .Must(suggestions => suggestions!.Count <= MaxSuggestedServices)
+            .WithMessage($"At most {MaxSuggestedServices} suggested services are allowed.")
+            .When(x => x.SuggestedServices is not null);
+        RuleForEach(x => x.SuggestedServices)
+            .Must(text => ServiceSuggestionText.IsValidLength(text))
+            .WithMessage($"Each suggested service must have between {ServiceSuggestionText.MinLength} and {ServiceSuggestionText.MaxLength} characters.");
     }
 
     // Limpia antes de validar (teléfonos sin espacios ni guiones, Instagram sin @ y en minúsculas, Trim()),

@@ -88,7 +88,12 @@ public static class ProviderProjections
                 .ToList(),
             Status = p.Status,
             CreatedAt = p.CreatedAt,
-            FirstPublishedAt = p.FirstPublishedAt
+            FirstPublishedAt = p.FirstPublishedAt,
+            PendingSuggestions = p.ServiceSuggestions
+                .Where(s => s.Status == ServiceSuggestionStatus.Pending)
+                .OrderBy(s => s.Id)
+                .Select(s => s.Text)
+                .ToList()
         };
 
     public static Expression<Func<Provider, AdminProviderDto>> ToAdminDto(string photoBaseUrl) =>
@@ -114,7 +119,12 @@ public static class ProviderProjections
             PhotoKey = p.PhotoKey,
             Status = p.Status,
             CreatedAt = p.CreatedAt,
-            FirstPublishedAt = p.FirstPublishedAt
+            FirstPublishedAt = p.FirstPublishedAt,
+            PendingSuggestions = p.ServiceSuggestions
+                .Where(s => s.Status == ServiceSuggestionStatus.Pending)
+                .OrderBy(s => s.Id)
+                .Select(s => s.Text)
+                .ToList()
         };
 
     public static Expression<Func<Provider, AdminProviderListItemDto>> ToAdminListItemDto() =>
