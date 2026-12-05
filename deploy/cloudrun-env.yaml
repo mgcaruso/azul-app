@@ -3,14 +3,18 @@
 #
 # Los secretos NO van acá: están en Google Secret Manager y el workflow los
 # conecta con --set-secrets (ProviderConsent__PhoneHashKey,
-# ConnectionStrings__Default).
+# ConnectionStrings__Default, Proxy__Secret, R2__AccessKeyId, R2__SecretAccessKey).
 #
 # Ojo: en cada deploy se reemplazan TODAS las variables del servicio por las de
 # este archivo. Si el código empieza a leer una configuración nueva, agregala acá
 # (o en Secret Manager si es secreta) en el mismo PR.
 
 ASPNETCORE_ENVIRONMENT: "Production"
-Photos__BaseUrl: "https://azul-api.example/photos/"
+# Photos: files in Cloudflare R2, served by the CDN on our own domain. The R2 keys are secrets
+# (R2__AccessKeyId, R2__SecretAccessKey in Secret Manager); the account id and bucket are not.
+Photos__BaseUrl: "https://fotos.azulencuentra.com.ar/"
+R2__AccountId: "06b097cc0524db1b28b95883152a767c"
+R2__Bucket: "azul-photos"
 Admin__BootstrapEmails__0: "mguadalupecaruso@gmail.com"
 Google__ClientId: "648987077606-q129ktjsbdfgr5kquhmaktml9nifv80p.apps.googleusercontent.com"
 
