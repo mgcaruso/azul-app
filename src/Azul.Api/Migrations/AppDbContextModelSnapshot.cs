@@ -336,6 +336,60 @@ namespace Azul.Api.Migrations
                     b.ToTable("ProviderOfferings");
                 });
 
+            modelBuilder.Entity("Azul.Api.Entities.ServiceSuggestion", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("NormalizedText")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<int?>("OfferingId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ProviderId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ResolvedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NormalizedText");
+
+                    b.HasIndex("OfferingId");
+
+                    b.HasIndex("ProviderId");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("ProviderId", "NormalizedText")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ServiceSuggestions_ProviderId_NormalizedText_Pending")
+                        .HasFilter("\"Status\" = 1");
+
+                    b.ToTable("ServiceSuggestions");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
                 {
                     b.Property<int>("Id")
@@ -551,6 +605,28 @@ namespace Azul.Api.Migrations
                     b.Navigation("Provider");
                 });
 
+            modelBuilder.Entity("Azul.Api.Entities.ServiceSuggestion", b =>
+                {
+                    b.HasOne("Azul.Api.Entities.Offering", "Offering")
+                        .WithMany()
+                        .HasForeignKey("OfferingId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Azul.Api.Entities.Provider", "Provider")
+                        .WithMany("ServiceSuggestions")
+                        .HasForeignKey("ProviderId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Azul.Api.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Offering");
+
+                    b.Navigation("Provider");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", null)
@@ -620,6 +696,8 @@ namespace Azul.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("Offerings");
+
+                    b.Navigation("ServiceSuggestions");
                 });
 #pragma warning restore 612, 618
         }

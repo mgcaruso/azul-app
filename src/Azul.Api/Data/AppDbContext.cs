@@ -18,6 +18,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ProviderOffering> ProviderOfferings => Set<ProviderOffering>();
     public DbSet<ProviderContact> ProviderContacts => Set<ProviderContact>();
     public DbSet<ProviderConsent> ProviderConsents => Set<ProviderConsent>();
+    public DbSet<ServiceSuggestion> ServiceSuggestions => Set<ServiceSuggestion>();
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
     
     public static string FUnaccent(string text) => throw new NotSupportedException();
