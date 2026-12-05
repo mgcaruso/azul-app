@@ -172,7 +172,7 @@ public class OfferingService(AppDbContext dbContext) : IOfferingService
     }
 
     // Trims, drops empty entries and removes case-insensitive duplicates (keeps the first spelling).
-    private static List<string> NormalizeKeywords(IEnumerable<string>? keywords)
+    public static List<string> NormalizeKeywords(IEnumerable<string>? keywords)
     {
         return (keywords ?? [])
             .Where(keyword => !string.IsNullOrWhiteSpace(keyword))

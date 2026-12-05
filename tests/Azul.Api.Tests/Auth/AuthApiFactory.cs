@@ -31,6 +31,9 @@ public class AuthApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Admin:BootstrapEmails:0", "admin@test.com");
         builder.UseSetting("RateLimit:GoogleSignInPerMinute", "1000");
         builder.UseSetting("RateLimit:SignupPerHour", "1000");
+        builder.UseSetting("RateLimit:SuggestionPerHour", "1000");
+        // The general per-IP limit (300 a minute) is for real traffic; the whole suite comes from one address.
+        builder.UseSetting("RateLimit:PublicPerMinute", "100000");
         // En cada pedido, para que "cerrar sesión en todos lados" se note sin esperar 5 minutos.
         builder.UseSetting("Session:SecurityStampCheckMinutes", "0");
         // Start without the development sample providers, so each test controls which fichas exist.

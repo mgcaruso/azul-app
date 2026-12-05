@@ -43,6 +43,12 @@ public static class RateLimitingExtensions
                     _ => new FixedWindowRateLimiterOptions
                         { PermitLimit = rateLimit.PhotoUploadPerHour, Window = TimeSpan.FromHours(1) }));
 
+            options.AddPolicy("service-suggestion", context =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    _ => new FixedWindowRateLimiterOptions
+                        { PermitLimit = rateLimit.SuggestionPerHour, Window = TimeSpan.FromHours(1) }));
+
             options.AddPolicy("search", context =>
                 RateLimitPartition.GetFixedWindowLimiter(
                     context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
