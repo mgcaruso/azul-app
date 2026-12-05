@@ -17,6 +17,9 @@ public class ServiceSuggestionProviderDto
 {
     public int Id { get; set; }
     public required string DisplayName { get; set; }
+
+    // False when the ficha has no service: dismissing the suggestion leaves it with nothing to publish.
+    public bool HasOfferings { get; set; }
 }
 
 public class SimilarOfferingDto

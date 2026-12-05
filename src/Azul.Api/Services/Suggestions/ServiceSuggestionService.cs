@@ -42,7 +42,8 @@ public class ServiceSuggestionService(
                 s.NormalizedText,
                 s.Text,
                 s.ProviderId,
-                ProviderName = s.Provider == null ? null : s.Provider.DisplayName
+                ProviderName = s.Provider == null ? null : s.Provider.DisplayName,
+                ProviderHasOfferings = s.Provider != null && s.Provider.Offerings.Any()
             })
             .ToListAsync();
 
@@ -60,7 +61,7 @@ public class ServiceSuggestionService(
                     .DistinctBy(r => r.ProviderId)
                     .OrderBy(r => r.ProviderName, StringComparer.OrdinalIgnoreCase)
                     .ThenBy(r => r.ProviderId)
-                    .Select(r => new ServiceSuggestionProviderDto { Id = r.ProviderId!.Value, DisplayName = r.ProviderName! })
+                    .Select(r => new ServiceSuggestionProviderDto { Id = r.ProviderId!.Value, DisplayName = r.ProviderName!, HasOfferings = r.ProviderHasOfferings })
                     .ToList()
             })
             .OrderByDescending(g => g.Count)

@@ -343,6 +343,48 @@ public class ServiceSuggestionTests(AuthApiFactory factory)
         Assert.Null(row.ProviderId);
     }
 
+    [Fact]
+    public async Task A_dismissed_suggestion_shows_on_my_ficha_while_it_has_no_services()
+    {
+        var token = Token();
+        var (client, _) = await ClientWithProviderAsync(suggestedServices: [$"Alfa {token}"]);
+
+        await AdminClient().PostAsJsonAsync($"{AdminSuggestionsUrl}/dismiss", new { normalizedText = $"alfa {token}" });
+
+        var mine = await client.GetFromJsonAsync<JsonElement>(MyProviderUrl);
+        Assert.Empty(mine.GetProperty("pendingSuggestions").EnumerateArray());
+        Assert.Equal(
+            [$"Alfa {token}"],
+            mine.GetProperty("dismissedSuggestions").EnumerateArray().Select(e => e.GetString()!).ToArray());
+    }
+
+    [Fact]
+    public async Task A_dismissed_suggestion_is_not_shown_when_the_ficha_has_a_service()
+    {
+        var token = Token();
+        var (client, _) = await ClientWithProviderAsync(offeringIds: [OfferingId], suggestedServices: [$"alfa {token}"]);
+
+        await AdminClient().PostAsJsonAsync($"{AdminSuggestionsUrl}/dismiss", new { normalizedText = $"alfa {token}" });
+
+        var mine = await client.GetFromJsonAsync<JsonElement>(MyProviderUrl);
+        Assert.Empty(mine.GetProperty("dismissedSuggestions").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task Admin_list_tells_which_fichas_have_no_service()
+    {
+        var token = Token();
+        var (_, withService) = await ClientWithProviderAsync(offeringIds: [OfferingId], suggestedServices: [$"alfa {token}"]);
+        var (_, withoutService) = await ClientWithProviderAsync(suggestedServices: [$"alfa {token}"]);
+
+        var group = Assert.Single(await GetGroupsAsync(token));
+
+        var providers = group.GetProperty("providers").EnumerateArray().ToDictionary(
+            p => p.GetProperty("id").GetInt32(), p => p.GetProperty("hasOfferings").GetBoolean());
+        Assert.True(providers[withService]);
+        Assert.False(providers[withoutService]);
+    }
+
     // ---------- GET /api/admin/service-suggestions ----------
 
     [Fact]

@@ -93,6 +93,11 @@ public static class ProviderProjections
                 .Where(s => s.Status == ServiceSuggestionStatus.Pending)
                 .OrderBy(s => s.Id)
                 .Select(s => s.Text)
+                .ToList(),
+            DismissedSuggestions = p.ServiceSuggestions
+                .Where(s => s.Status == ServiceSuggestionStatus.Dismissed && !p.Offerings.Any())
+                .OrderBy(s => s.Id)
+                .Select(s => s.Text)
                 .ToList()
         };
 
