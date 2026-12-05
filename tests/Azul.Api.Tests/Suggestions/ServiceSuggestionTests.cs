@@ -257,6 +257,37 @@ public class ServiceSuggestionTests(AuthApiFactory factory)
     }
 
     [Fact]
+    public async Task Edit_of_a_published_ficha_cannot_swap_all_its_services_for_suggestions()
+    {
+        var token = Token();
+        var (client, providerId) = await ClientWithProviderAsync();
+        var publish = await AdminClient().PostAsync($"/api/admin/providers/{providerId}/publish", null);
+        publish.EnsureSuccessStatusCode();
+
+        var response = await client.PutAsJsonAsync(
+            MyProviderUrl, ProviderBody(offeringIds: [], suggestedServices: [$"alfa {token}"]));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal([OfferingId], await ProviderOfferingIdsAsync(providerId));
+        Assert.Empty(await LoadSuggestionsAsync(token));
+    }
+
+    [Fact]
+    public async Task Edit_of_a_published_ficha_can_add_suggestions_while_keeping_a_service()
+    {
+        var token = Token();
+        var (client, providerId) = await ClientWithProviderAsync();
+        (await AdminClient().PostAsync($"/api/admin/providers/{providerId}/publish", null)).EnsureSuccessStatusCode();
+
+        var response = await client.PutAsJsonAsync(
+            MyProviderUrl, ProviderBody(offeringIds: [OfferingId], suggestedServices: [$"alfa {token}"]));
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Single(await LoadSuggestionsAsync(token));
+        Assert.Equal(ProviderStatus.Published, await StatusOfAsync(providerId));
+    }
+
+    [Fact]
     public async Task Admin_edit_of_a_ficha_accepts_suggestions_and_the_admin_detail_returns_them()
     {
         var token = Token();
@@ -769,6 +800,10 @@ public class ServiceSuggestionTests(AuthApiFactory factory)
             .Select(po => po.ProviderId)
             .OrderBy(id => id)
             .ToListAsync());
+
+    private Task<List<int>> ProviderOfferingIdsAsync(int providerId)
+        => WithDbAsync(db => db.ProviderOfferings.Where(po => po.ProviderId == providerId)
+            .Select(po => po.OfferingId).OrderBy(id => id).ToListAsync());
 
     private Task<ProviderStatus> StatusOfAsync(int providerId)
         => WithDbAsync(db => db.Providers.Where(p => p.Id == providerId).Select(p => p.Status).SingleAsync());

@@ -78,6 +78,13 @@ public class ProviderWriteService(
                        ?? throw new NotFoundException("provider", id);
 
         var offeringIds = providerSaveDto.OfferingIds.Distinct().ToList();
+
+        // A public ficha must keep at least one service from the catalog: suggestions alone do not count until an admin resolves them.
+        if (provider.Status == ProviderStatus.Published && offeringIds.Count == 0)
+        {
+            throw ValidationFailedException.ForField("offeringIds", "A published ficha needs at least one service from the catalog.");
+        }
+
         await EnsureOfferingsExist(offeringIds);
         await EnsureInstagramIsFree(providerSaveDto.InstagramUsername, excludeId: id);
 
