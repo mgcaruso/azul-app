@@ -1,6 +1,5 @@
 using Azul.Api.Common.Exceptions;
 using Azul.Api.Data;
-using Azul.Api.DTOs.Providers;
 using Azul.Api.Entities;
 using Azul.Api.Services.Images;
 using Microsoft.EntityFrameworkCore;
@@ -13,15 +12,11 @@ public class ProviderPhotoService(
     AppDbContext dbContext,
     PhotoProcessor photoProcessor,
     IImageStorage imageStorage,
-    IConfiguration configuration,
     ILogger<ProviderPhotoService> logger) : IProviderPhotoService
 {
-    private readonly string photoBaseUrl = configuration["Photos:BaseUrl"]
-        ?? throw new InvalidOperationException("Missing configuration Photos:BaseUrl.");
-
     // PUT /api/me/provider/photo: on a published ficha the new photo is public right away and the ficha is
     // marked for the admin to look at later ("Editada"). On a pending one the admin sees it when publishing.
-    public async Task<ProviderPhotoDto> UploadMineAsync(Guid userId, IFormFile? photo)
+    public async Task UploadMineAsync(Guid userId, IFormFile? photo)
     {
         if (photo is null || photo.Length == 0)
         {
@@ -64,7 +59,6 @@ public class ProviderPhotoService(
         }
 
         logger.LogInformation("Photo uploaded for ficha {ProviderId}", provider.Id);
-        return new ProviderPhotoDto { PhotoUrl = photoBaseUrl + newKey };
     }
 
     // DELETE /api/me/provider/photo

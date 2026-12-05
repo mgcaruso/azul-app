@@ -43,16 +43,18 @@ public class ProviderPhotoTests(AuthApiFactory factory)
     [InlineData(SKEncodedImageFormat.Jpeg)]
     [InlineData(SKEncodedImageFormat.Png)]
     [InlineData(SKEncodedImageFormat.Webp)]
-    public async Task Upload_saves_a_512_px_square_webp_and_returns_its_url(SKEncodedImageFormat format)
+    public async Task Upload_saves_a_512_px_square_webp_and_the_ficha_returns_its_url(SKEncodedImageFormat format)
     {
         var (client, providerId) = await ClientWithProviderAsync();
 
         var response = await client.PutAsync(MyPhotoUrl, PhotoForm(ImageBytes(format, 1200, 800)));
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         var key = (await LoadProviderAsync(providerId)).PhotoKey;
         Assert.Matches($"^providers/{providerId}/[0-9a-f]{{32}}\\.webp$", key);
-        Assert.EndsWith(key, await ReadPhotoUrlAsync(response));
+        // The ficha is where the photo URL comes from.
+        var mine = await client.GetFromJsonAsync<JsonElement>(MyProviderUrl);
+        Assert.EndsWith(key, mine.GetProperty("photoUrl").GetString());
 
         using var codec = SKCodec.Create(new MemoryStream(factory.ImageStorage.Files[key!]));
         Assert.Equal(SKEncodedImageFormat.Webp, codec.EncodedFormat);
@@ -366,12 +368,6 @@ public class ProviderPhotoTests(AuthApiFactory factory)
     {
         using var scope = factory.Services.CreateScope();
         return await query(scope.ServiceProvider.GetRequiredService<AppDbContext>());
-    }
-
-    private static async Task<string> ReadPhotoUrlAsync(HttpResponseMessage response)
-    {
-        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        return json.RootElement.GetProperty("photoUrl").GetString()!;
     }
 
     private static async Task<string?> ReadCodeAsync(HttpResponseMessage response)

@@ -64,20 +64,22 @@ public class MeController(
     }
 
     // Upload or replace the photo of the signed-in user's own ficha (multipart/form-data, field "photo").
+    // No body in the answer: the photo URL is part of the ficha (GET /api/me/provider).
     [HttpPut("provider/photo")]
     [Consumes("multipart/form-data")]
     [EnableRateLimiting("photo-upload")]
     [RequestSizeLimit(PhotoRequestLimitBytes)]
     [RequestFormLimits(MultipartBodyLengthLimit = PhotoRequestLimitBytes)]
-    [ProducesResponseType<ProviderPhotoDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
-    public async Task<ActionResult<ProviderPhotoDto>> UploadProviderPhoto(IFormFile? photo)
+    public async Task<ActionResult> UploadProviderPhoto(IFormFile? photo)
     {
-        return Ok(await providerPhotoService.UploadMineAsync(User.GetUserId(), photo));
+        await providerPhotoService.UploadMineAsync(User.GetUserId(), photo);
+        return NoContent();
     }
 
     // Remove the photo of the signed-in user's own ficha.
