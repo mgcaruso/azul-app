@@ -7,16 +7,16 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Azul.Api.Migrations
 {
     /// <inheritdoc />
-    public partial class AddServiceSuggestions : Migration
+    public partial class AddOfferingSuggestions : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            // Similar-service lookup uses pg_trgm. Already created by an earlier migration; repeated so this one stands on its own.
+            // The similar-offerings query uses pg_trgm; make sure it exists even if an earlier migration did not create it.
             migrationBuilder.Sql("CREATE EXTENSION IF NOT EXISTS pg_trgm;");
 
             migrationBuilder.CreateTable(
-                name: "ServiceSuggestions",
+                name: "OfferingSuggestions",
                 columns: table => new
                 {
                     Id = table.Column<int>(type: "integer", nullable: false)
@@ -32,21 +32,21 @@ namespace Azul.Api.Migrations
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_ServiceSuggestions", x => x.Id);
+                    table.PrimaryKey("PK_OfferingSuggestions", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_ServiceSuggestions_AspNetUsers_UserId",
+                        name: "FK_OfferingSuggestions_AspNetUsers_UserId",
                         column: x => x.UserId,
                         principalTable: "AspNetUsers",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.SetNull);
                     table.ForeignKey(
-                        name: "FK_ServiceSuggestions_Offerings_OfferingId",
+                        name: "FK_OfferingSuggestions_Offerings_OfferingId",
                         column: x => x.OfferingId,
                         principalTable: "Offerings",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.SetNull);
                     table.ForeignKey(
-                        name: "FK_ServiceSuggestions_Providers_ProviderId",
+                        name: "FK_OfferingSuggestions_Providers_ProviderId",
                         column: x => x.ProviderId,
                         principalTable: "Providers",
                         principalColumn: "Id",
@@ -54,30 +54,30 @@ namespace Azul.Api.Migrations
                 });
 
             migrationBuilder.CreateIndex(
-                name: "IX_ServiceSuggestions_NormalizedText",
-                table: "ServiceSuggestions",
+                name: "IX_OfferingSuggestions_NormalizedText",
+                table: "OfferingSuggestions",
                 column: "NormalizedText");
 
             migrationBuilder.CreateIndex(
-                name: "IX_ServiceSuggestions_OfferingId",
-                table: "ServiceSuggestions",
+                name: "IX_OfferingSuggestions_OfferingId",
+                table: "OfferingSuggestions",
                 column: "OfferingId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_ServiceSuggestions_ProviderId",
-                table: "ServiceSuggestions",
+                name: "IX_OfferingSuggestions_ProviderId",
+                table: "OfferingSuggestions",
                 column: "ProviderId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_ServiceSuggestions_ProviderId_NormalizedText_Pending",
-                table: "ServiceSuggestions",
+                name: "IX_OfferingSuggestions_ProviderId_NormalizedText_Pending",
+                table: "OfferingSuggestions",
                 columns: new[] { "ProviderId", "NormalizedText" },
                 unique: true,
                 filter: "\"Status\" = 1");
 
             migrationBuilder.CreateIndex(
-                name: "IX_ServiceSuggestions_UserId",
-                table: "ServiceSuggestions",
+                name: "IX_OfferingSuggestions_UserId",
+                table: "OfferingSuggestions",
                 column: "UserId");
         }
 
@@ -85,7 +85,7 @@ namespace Azul.Api.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(
-                name: "ServiceSuggestions");
+                name: "OfferingSuggestions");
         }
     }
 }

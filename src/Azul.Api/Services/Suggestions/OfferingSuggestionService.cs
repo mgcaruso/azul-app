@@ -8,9 +8,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Azul.Api.Services.Suggestions;
 
-public class ServiceSuggestionService(
+public class OfferingSuggestionService(
     AppDbContext dbContext,
-    ILogger<ServiceSuggestionService> logger) : IServiceSuggestionService
+    ILogger<OfferingSuggestionService> logger) : IOfferingSuggestionService
 {
     private const int SimilarOfferingsLimit = 5;
     // pg_trgm similarity (0 to 1) from which an offering is shown as similar. 0.3 is the extension's own default.
@@ -18,25 +18,25 @@ public class ServiceSuggestionService(
     private const int MaxKeywordLength = 50;
     private const int MaxKeywords = 20;
 
-    // POST /api/service-suggestions
-    public async Task CreateAsync(Guid? userId, ServiceSuggestionCreateDto dto)
+    // POST /api/offering-suggestions
+    public async Task CreateAsync(Guid? userId, OfferingSuggestionCreateDto dto)
     {
-        dbContext.ServiceSuggestions.Add(new ServiceSuggestion
+        dbContext.OfferingSuggestions.Add(new OfferingSuggestion
         {
-            Text = ServiceSuggestionText.Clean(dto.Text),
-            NormalizedText = ServiceSuggestionText.Normalize(dto.Text),
+            Text = OfferingSuggestionText.Clean(dto.Text),
+            NormalizedText = OfferingSuggestionText.Normalize(dto.Text),
             UserId = userId,
-            Status = ServiceSuggestionStatus.Pending,
+            Status = OfferingSuggestionStatus.Pending,
             CreatedAt = DateTime.UtcNow
         });
         await dbContext.SaveChangesAsync();
     }
 
-    // GET /api/admin/service-suggestions: pending suggestions grouped by normalized text, the most requested first.
-    public async Task<List<ServiceSuggestionGroupDto>> GetGroupsAsync()
+    // GET /api/admin/offering-suggestions: pending suggestions grouped by normalized text, the most requested first.
+    public async Task<List<OfferingSuggestionGroupDto>> GetGroupsAsync()
     {
-        var rows = await dbContext.ServiceSuggestions
-            .Where(s => s.Status == ServiceSuggestionStatus.Pending)
+        var rows = await dbContext.OfferingSuggestions
+            .Where(s => s.Status == OfferingSuggestionStatus.Pending)
             .Select(s => new
             {
                 s.NormalizedText,
@@ -49,7 +49,7 @@ public class ServiceSuggestionService(
 
         var groups = rows
             .GroupBy(r => r.NormalizedText)
-            .Select(g => new ServiceSuggestionGroupDto
+            .Select(g => new OfferingSuggestionGroupDto
             {
                 NormalizedText = g.Key,
                 Text = g.GroupBy(r => r.Text)
@@ -61,7 +61,7 @@ public class ServiceSuggestionService(
                     .DistinctBy(r => r.ProviderId)
                     .OrderBy(r => r.ProviderName, StringComparer.OrdinalIgnoreCase)
                     .ThenBy(r => r.ProviderId)
-                    .Select(r => new ServiceSuggestionProviderDto { Id = r.ProviderId!.Value, DisplayName = r.ProviderName!, HasOfferings = r.ProviderHasOfferings })
+                    .Select(r => new OfferingSuggestionProviderDto { Id = r.ProviderId!.Value, DisplayName = r.ProviderName!, HasOfferings = r.ProviderHasOfferings })
                     .ToList()
             })
             .OrderByDescending(g => g.Count)
@@ -77,17 +77,17 @@ public class ServiceSuggestionService(
         return groups;
     }
 
-    // POST /api/admin/service-suggestions/assign
-    public async Task AssignAsync(ServiceSuggestionAssignDto dto)
+    // POST /api/admin/offering-suggestions/assign
+    public async Task AssignAsync(OfferingSuggestionAssignDto dto)
     {
-        var normalizedText = ServiceSuggestionText.Normalize(dto.NormalizedText);
+        var normalizedText = OfferingSuggestionText.Normalize(dto.NormalizedText);
         var offeringId = dto.OfferingId!.Value;
 
         await using var transaction = await dbContext.Database.BeginTransactionAsync();
 
         var suggestions = await LoadPendingAsync(normalizedText);
         var offering = await dbContext.Offerings.FirstOrDefaultAsync(o => o.Id == offeringId)
-                       ?? throw ServiceSuggestionErrors.OfferingNotFound(offeringId);
+                       ?? throw OfferingSuggestionErrors.OfferingNotFound(offeringId);
 
         var now = DateTime.UtcNow;
 
@@ -118,7 +118,7 @@ public class ServiceSuggestionService(
 
         foreach (var suggestion in suggestions)
         {
-            suggestion.Status = ServiceSuggestionStatus.Assigned;
+            suggestion.Status = OfferingSuggestionStatus.Assigned;
             suggestion.OfferingId = offeringId;
             suggestion.ResolvedAt = now;
         }
@@ -135,15 +135,15 @@ public class ServiceSuggestionService(
             offeringId, suggestions.Count, providerIds.Count, dto.AddAsKeyword);
     }
 
-    // POST /api/admin/service-suggestions/dismiss
-    public async Task DismissAsync(ServiceSuggestionDismissDto dto)
+    // POST /api/admin/offering-suggestions/dismiss
+    public async Task DismissAsync(OfferingSuggestionDismissDto dto)
     {
-        var suggestions = await LoadPendingAsync(ServiceSuggestionText.Normalize(dto.NormalizedText));
+        var suggestions = await LoadPendingAsync(OfferingSuggestionText.Normalize(dto.NormalizedText));
 
         var now = DateTime.UtcNow;
         foreach (var suggestion in suggestions)
         {
-            suggestion.Status = ServiceSuggestionStatus.Dismissed;
+            suggestion.Status = OfferingSuggestionStatus.Dismissed;
             suggestion.ResolvedAt = now;
         }
 
@@ -151,13 +151,13 @@ public class ServiceSuggestionService(
         logger.LogInformation("Suggestions dismissed: Rows={Count}", suggestions.Count);
     }
 
-    private async Task<List<ServiceSuggestion>> LoadPendingAsync(string normalizedText)
+    private async Task<List<OfferingSuggestion>> LoadPendingAsync(string normalizedText)
     {
-        var suggestions = await dbContext.ServiceSuggestions
-            .Where(s => s.NormalizedText == normalizedText && s.Status == ServiceSuggestionStatus.Pending)
+        var suggestions = await dbContext.OfferingSuggestions
+            .Where(s => s.NormalizedText == normalizedText && s.Status == OfferingSuggestionStatus.Pending)
             .ToListAsync();
 
-        return suggestions.Count > 0 ? suggestions : throw ServiceSuggestionErrors.SuggestionNotFound(normalizedText);
+        return suggestions.Count > 0 ? suggestions : throw OfferingSuggestionErrors.SuggestionNotFound(normalizedText);
     }
 
     // Same rules as when an admin types the keywords of an offering (trim, no duplicates ignoring case) and its limits.

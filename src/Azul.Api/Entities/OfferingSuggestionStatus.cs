@@ -1,6 +1,6 @@
 namespace Azul.Api.Entities;
 
-public enum ServiceSuggestionStatus
+public enum OfferingSuggestionStatus
 {
     Pending = 1,
     Assigned = 2,

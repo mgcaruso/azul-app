@@ -4,15 +4,15 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Azul.Api.Data.Configurations;
 
-public class ServiceSuggestionConfiguration : IEntityTypeConfiguration<ServiceSuggestion>
+public class OfferingSuggestionConfiguration : IEntityTypeConfiguration<OfferingSuggestion>
 {
-    public const string PendingPerProviderIndex = "IX_ServiceSuggestions_ProviderId_NormalizedText_Pending";
+    public const string PendingPerProviderIndex = "IX_OfferingSuggestions_ProviderId_NormalizedText_Pending";
 
-    public void Configure(EntityTypeBuilder<ServiceSuggestion> s)
+    public void Configure(EntityTypeBuilder<OfferingSuggestion> s)
     {
         // Resolved suggestions are a record: they stay when the ficha, the account or the offering goes away.
         s.HasOne(x => x.Provider)
-            .WithMany(p => p.ServiceSuggestions)
+            .WithMany(p => p.OfferingSuggestions)
             .HasForeignKey(x => x.ProviderId)
             .OnDelete(DeleteBehavior.SetNull);
 
@@ -34,7 +34,7 @@ public class ServiceSuggestionConfiguration : IEntityTypeConfiguration<ServiceSu
         // A ficha cannot have the same pending suggestion twice.
         s.HasIndex(x => new { x.ProviderId, x.NormalizedText })
             .IsUnique()
-            .HasFilter($"\"Status\" = {(int)ServiceSuggestionStatus.Pending}")
+            .HasFilter($"\"Status\" = {(int)OfferingSuggestionStatus.Pending}")
             .HasDatabaseName(PendingPerProviderIndex);
     }
 }

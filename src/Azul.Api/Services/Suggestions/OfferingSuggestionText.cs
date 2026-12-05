@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 namespace Azul.Api.Services.Suggestions;
 
 // How suggestion texts are cleaned and compared.
-public static partial class ServiceSuggestionText
+public static partial class OfferingSuggestionText
 {
     public const int MinLength = 3;
     public const int MaxLength = 80;

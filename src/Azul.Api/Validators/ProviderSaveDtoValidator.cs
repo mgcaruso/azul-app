@@ -103,8 +103,8 @@ public partial class ProviderSaveDtoValidator : AbstractValidator<ProviderSaveDt
             .WithMessage($"At most {MaxSuggestedServices} suggested services are allowed.")
             .When(x => x.SuggestedServices is not null);
         RuleForEach(x => x.SuggestedServices)
-            .Must(text => ServiceSuggestionText.IsValidLength(text))
-            .WithMessage($"Each suggested service must have between {ServiceSuggestionText.MinLength} and {ServiceSuggestionText.MaxLength} characters.");
+            .Must(text => OfferingSuggestionText.IsValidLength(text))
+            .WithMessage($"Each suggested service must have between {OfferingSuggestionText.MinLength} and {OfferingSuggestionText.MaxLength} characters.");
     }
 
     // Limpia antes de validar (teléfonos sin espacios ni guiones, Instagram sin @ y en minúsculas, Trim()),

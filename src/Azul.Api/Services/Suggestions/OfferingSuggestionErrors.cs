@@ -2,8 +2,8 @@ using Azul.Api.Common.Exceptions;
 
 namespace Azul.Api.Services.Suggestions;
 
-// Errors of the service suggestions feature (and the rules that depend on it). The code is what the front reads.
-public static class ServiceSuggestionErrors
+// Errors of the offering suggestions feature (and the rules that depend on it). The code is what the front reads.
+public static class OfferingSuggestionErrors
 {
     public const string UnresolvedSuggestionsCode = "unresolved_suggestions";
     public const string NoOfferingsCode = "no_offerings";
@@ -16,7 +16,7 @@ public static class ServiceSuggestionErrors
         => new("offering_not_found", "offering", offeringId);
 
     public static ConflictException UnresolvedSuggestions()
-        => new(UnresolvedSuggestionsCode, "The ficha has pending service suggestions.");
+        => new(UnresolvedSuggestionsCode, "The ficha has pending offering suggestions.");
 
     public static ConflictException NoOfferings()
         => new(NoOfferingsCode, "The ficha has no services.");

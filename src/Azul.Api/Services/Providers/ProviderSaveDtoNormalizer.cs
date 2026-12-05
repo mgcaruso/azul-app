@@ -29,9 +29,9 @@ public static class ProviderSaveDtoNormalizer
     public static List<string>? NormalizeSuggestions(List<string>? suggestions)
     {
         return suggestions?
-            .Select(ServiceSuggestionText.Clean)
+            .Select(OfferingSuggestionText.Clean)
             .Where(text => text.Length > 0)
-            .DistinctBy(ServiceSuggestionText.Normalize)
+            .DistinctBy(OfferingSuggestionText.Normalize)
             .ToList();
     }
 

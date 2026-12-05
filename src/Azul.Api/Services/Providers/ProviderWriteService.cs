@@ -73,7 +73,7 @@ public class ProviderWriteService(
                            .Include(p => p.Offerings)
                            .Include(p => p.Contact)
                            .Include(p => p.Consents.Where(c => c.RevokedAt == null))
-                           .Include(p => p.ServiceSuggestions.Where(s => s.Status == ServiceSuggestionStatus.Pending))
+                           .Include(p => p.OfferingSuggestions.Where(s => s.Status == OfferingSuggestionStatus.Pending))
                            .FirstOrDefaultAsync(p => p.Id == id)
                        ?? throw new NotFoundException("provider", id);
 
@@ -110,8 +110,8 @@ public class ProviderWriteService(
         await using var transaction = await dbContext.Database.BeginTransactionAsync();
 
         // Pending suggestions of a deleted ficha would still be counted for the admin; resolved ones stay as a record.
-        await dbContext.ServiceSuggestions
-            .Where(s => s.ProviderId == id && s.Status == ServiceSuggestionStatus.Pending)
+        await dbContext.OfferingSuggestions
+            .Where(s => s.ProviderId == id && s.Status == OfferingSuggestionStatus.Pending)
             .ExecuteDeleteAsync();
 
         // The consent row is kept as a record (its ProviderId becomes NULL), so it must show it is no longer in force.
@@ -191,15 +191,15 @@ public class ProviderWriteService(
     // (for example when its only suggestion was dismissed).
     private async Task EnsureCanBePublishedAsync(int providerId)
     {
-        if (await dbContext.ServiceSuggestions.AnyAsync(s =>
-                s.ProviderId == providerId && s.Status == ServiceSuggestionStatus.Pending))
+        if (await dbContext.OfferingSuggestions.AnyAsync(s =>
+                s.ProviderId == providerId && s.Status == OfferingSuggestionStatus.Pending))
         {
-            throw ServiceSuggestionErrors.UnresolvedSuggestions();
+            throw OfferingSuggestionErrors.UnresolvedSuggestions();
         }
 
         if (!await dbContext.ProviderOfferings.AnyAsync(po => po.ProviderId == providerId))
         {
-            throw ServiceSuggestionErrors.NoOfferings();
+            throw OfferingSuggestionErrors.NoOfferings();
         }
     }
 
@@ -324,29 +324,29 @@ public class ProviderWriteService(
         }
 
         var requested = suggestedServices
-            .Select(text => (Text: text, Normalized: ServiceSuggestionText.Normalize(text)))
+            .Select(text => (Text: text, Normalized: OfferingSuggestionText.Normalize(text)))
             .ToList();
         var requestedKeys = requested.Select(r => r.Normalized).ToHashSet();
 
         // Deleted explicitly: taking them out of the collection would only clear their ProviderId and leave them loose.
-        var removed = provider.ServiceSuggestions
-            .Where(s => s.Status == ServiceSuggestionStatus.Pending && !requestedKeys.Contains(s.NormalizedText))
+        var removed = provider.OfferingSuggestions
+            .Where(s => s.Status == OfferingSuggestionStatus.Pending && !requestedKeys.Contains(s.NormalizedText))
             .ToList();
-        dbContext.ServiceSuggestions.RemoveRange(removed);
-        provider.ServiceSuggestions.RemoveAll(removed.Contains);
+        dbContext.OfferingSuggestions.RemoveRange(removed);
+        provider.OfferingSuggestions.RemoveAll(removed.Contains);
 
-        var pendingKeys = provider.ServiceSuggestions
-            .Where(s => s.Status == ServiceSuggestionStatus.Pending)
+        var pendingKeys = provider.OfferingSuggestions
+            .Where(s => s.Status == OfferingSuggestionStatus.Pending)
             .Select(s => s.NormalizedText)
             .ToHashSet();
         foreach (var (text, normalized) in requested.Where(r => !pendingKeys.Contains(r.Normalized)))
         {
-            provider.ServiceSuggestions.Add(new ServiceSuggestion
+            provider.OfferingSuggestions.Add(new OfferingSuggestion
             {
                 Text = text,
                 NormalizedText = normalized,
                 UserId = provider.UserId,
-                Status = ServiceSuggestionStatus.Pending,
+                Status = OfferingSuggestionStatus.Pending,
                 CreatedAt = now
             });
         }
@@ -384,10 +384,10 @@ public class ProviderWriteService(
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException
                                            {
                                                SqlState: PostgresErrorCodes.UniqueViolation,
-                                               ConstraintName: ServiceSuggestionConfiguration.PendingPerProviderIndex
+                                               ConstraintName: OfferingSuggestionConfiguration.PendingPerProviderIndex
                                            })
         {
-            throw ServiceSuggestionErrors.DuplicateSuggestion();
+            throw OfferingSuggestionErrors.DuplicateSuggestion();
         }
 
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException

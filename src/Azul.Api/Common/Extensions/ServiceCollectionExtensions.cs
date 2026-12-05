@@ -34,7 +34,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IOfferingService, OfferingService>();
         services.AddScoped<IProviderReadService, ProviderReadService>();
         services.AddScoped<IProviderWriteService, ProviderWriteService>();
-        services.AddScoped<IServiceSuggestionService, ServiceSuggestionService>();
+        services.AddScoped<IOfferingSuggestionService, OfferingSuggestionService>();
         services.AddScoped<ICatalogService, CatalogService>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IAdministratorService, AdministratorService>();

@@ -1,6 +1,6 @@
 namespace Azul.Api.DTOs.Suggestions;
 
-public class ServiceSuggestionAssignDto
+public class OfferingSuggestionAssignDto
 {
     public string NormalizedText { get; set; } = string.Empty;
     public int? OfferingId { get; set; }

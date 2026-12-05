@@ -5,12 +5,12 @@ using Microsoft.AspNetCore.Mvc;
 namespace Azul.Api.Controllers;
 
 [ApiController]
-[Route("api/admin/service-suggestions")]
-public class AdminServiceSuggestionsController(IServiceSuggestionService suggestionService) : AdminControllerBase
+[Route("api/admin/offering-suggestions")]
+public class AdminOfferingSuggestionsController(IOfferingSuggestionService suggestionService) : AdminControllerBase
 {
     [HttpGet]
-    [ProducesResponseType<List<ServiceSuggestionGroupDto>>(StatusCodes.Status200OK)]
-    public async Task<ActionResult<List<ServiceSuggestionGroupDto>>> GetGroups()
+    [ProducesResponseType<List<OfferingSuggestionGroupDto>>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<List<OfferingSuggestionGroupDto>>> GetGroups()
     {
         return Ok(await suggestionService.GetGroupsAsync());
     }
@@ -19,7 +19,7 @@ public class AdminServiceSuggestionsController(IServiceSuggestionService suggest
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult> Assign([FromBody] ServiceSuggestionAssignDto dto)
+    public async Task<ActionResult> Assign([FromBody] OfferingSuggestionAssignDto dto)
     {
         await suggestionService.AssignAsync(dto);
         return NoContent();
@@ -29,7 +29,7 @@ public class AdminServiceSuggestionsController(IServiceSuggestionService suggest
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult> Dismiss([FromBody] ServiceSuggestionDismissDto dto)
+    public async Task<ActionResult> Dismiss([FromBody] OfferingSuggestionDismissDto dto)
     {
         await suggestionService.DismissAsync(dto);
         return NoContent();

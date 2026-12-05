@@ -1,6 +1,6 @@
 namespace Azul.Api.DTOs.Suggestions;
 
-public class ServiceSuggestionDismissDto
+public class OfferingSuggestionDismissDto
 {
     public string NormalizedText { get; set; } = string.Empty;
 }

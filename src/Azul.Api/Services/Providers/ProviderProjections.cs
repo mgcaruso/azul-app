@@ -89,13 +89,13 @@ public static class ProviderProjections
             Status = p.Status,
             CreatedAt = p.CreatedAt,
             FirstPublishedAt = p.FirstPublishedAt,
-            PendingSuggestions = p.ServiceSuggestions
-                .Where(s => s.Status == ServiceSuggestionStatus.Pending)
+            PendingSuggestions = p.OfferingSuggestions
+                .Where(s => s.Status == OfferingSuggestionStatus.Pending)
                 .OrderBy(s => s.Id)
                 .Select(s => s.Text)
                 .ToList(),
-            DismissedSuggestions = p.ServiceSuggestions
-                .Where(s => s.Status == ServiceSuggestionStatus.Dismissed && !p.Offerings.Any())
+            DismissedSuggestions = p.OfferingSuggestions
+                .Where(s => s.Status == OfferingSuggestionStatus.Dismissed && !p.Offerings.Any())
                 .OrderBy(s => s.Id)
                 .Select(s => s.Text)
                 .ToList()
@@ -125,8 +125,8 @@ public static class ProviderProjections
             Status = p.Status,
             CreatedAt = p.CreatedAt,
             FirstPublishedAt = p.FirstPublishedAt,
-            PendingSuggestions = p.ServiceSuggestions
-                .Where(s => s.Status == ServiceSuggestionStatus.Pending)
+            PendingSuggestions = p.OfferingSuggestions
+                .Where(s => s.Status == OfferingSuggestionStatus.Pending)
                 .OrderBy(s => s.Id)
                 .Select(s => s.Text)
                 .ToList()

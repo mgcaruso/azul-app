@@ -11,13 +11,13 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Azul.Api.Tests.Suggestions;
 
-// Service suggestions: the public notice, suggestions that come with a ficha, and what the admin does with them.
+// Offering suggestions: the public notice, suggestions that come with a ficha, and what the admin does with them.
 // The database is shared by every test, so each test uses its own unique texts and filters what it reads by them.
 [Collection(ApiCollection.Name)]
-public class ServiceSuggestionTests(AuthApiFactory factory)
+public class OfferingSuggestionTests(AuthApiFactory factory)
 {
-    private const string SuggestionsUrl = "/api/service-suggestions";
-    private const string AdminSuggestionsUrl = "/api/admin/service-suggestions";
+    private const string SuggestionsUrl = "/api/offering-suggestions";
+    private const string AdminSuggestionsUrl = "/api/admin/offering-suggestions";
     private const string MyProviderUrl = "/api/me/provider";
     private const int OfferingId = 1;
 
@@ -30,10 +30,10 @@ public class ServiceSuggestionTests(AuthApiFactory factory)
     [InlineData("ÁÉÍÓÚ üñ", "aeiou un")]
     public void Normalize_lowercases_removes_diacritics_and_collapses_whitespace(string text, string expected)
     {
-        Assert.Equal(expected, ServiceSuggestionText.Normalize(text));
+        Assert.Equal(expected, OfferingSuggestionText.Normalize(text));
     }
 
-    // ---------- POST /api/service-suggestions ----------
+    // ---------- POST /api/offering-suggestions ----------
 
     [Fact]
     public async Task Public_suggestion_without_session_returns_204_and_is_stored_normalized()
@@ -45,7 +45,7 @@ public class ServiceSuggestionTests(AuthApiFactory factory)
         var row = Assert.Single(await LoadSuggestionsAsync(token));
         Assert.Equal($"Plomería {token}", row.Text);
         Assert.Equal($"plomeria {token}", row.NormalizedText);
-        Assert.Equal(ServiceSuggestionStatus.Pending, row.Status);
+        Assert.Equal(OfferingSuggestionStatus.Pending, row.Status);
         Assert.Null(row.UserId);
         Assert.Null(row.ProviderId);
     }
@@ -201,7 +201,7 @@ public class ServiceSuggestionTests(AuthApiFactory factory)
         // The unique index is the safety net for two requests arriving at once.
         await Assert.ThrowsAsync<DbUpdateException>(() => WithDbAsync(async db =>
         {
-            db.ServiceSuggestions.Add(NewRow($"Plomería {token}", providerId));
+            db.OfferingSuggestions.Add(NewRow($"Plomería {token}", providerId));
             await db.SaveChangesAsync();
             return 0;
         }));
@@ -222,8 +222,8 @@ public class ServiceSuggestionTests(AuthApiFactory factory)
         var rows = (await LoadSuggestionsAsync(token)).Where(r => r.ProviderId == providerId).ToList();
         Assert.Equal(
             [$"beta {token}", $"gamma {token}"],
-            rows.Where(r => r.Status == ServiceSuggestionStatus.Pending).Select(r => r.Text).Order().ToArray());
-        Assert.Equal($"alfa {token}", Assert.Single(rows, r => r.Status == ServiceSuggestionStatus.Dismissed).Text);
+            rows.Where(r => r.Status == OfferingSuggestionStatus.Pending).Select(r => r.Text).Order().ToArray());
+        Assert.Equal($"alfa {token}", Assert.Single(rows, r => r.Status == OfferingSuggestionStatus.Dismissed).Text);
         Assert.Equal(3, rows.Count);
         var mine = await client.GetFromJsonAsync<JsonElement>(MyProviderUrl);
         Assert.Equal(2, mine.GetProperty("pendingSuggestions").GetArrayLength());
@@ -339,7 +339,7 @@ public class ServiceSuggestionTests(AuthApiFactory factory)
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         var row = Assert.Single(await LoadSuggestionsAsync(token));
-        Assert.Equal(ServiceSuggestionStatus.Dismissed, row.Status);
+        Assert.Equal(OfferingSuggestionStatus.Dismissed, row.Status);
         Assert.Null(row.ProviderId);
     }
 
@@ -385,7 +385,7 @@ public class ServiceSuggestionTests(AuthApiFactory factory)
         Assert.False(providers[withoutService]);
     }
 
-    // ---------- GET /api/admin/service-suggestions ----------
+    // ---------- GET /api/admin/offering-suggestions ----------
 
     [Fact]
     public async Task Admin_list_requires_the_admin_role()
@@ -527,11 +527,11 @@ public class ServiceSuggestionTests(AuthApiFactory factory)
         Assert.Equal(3, assigned.Count);
         Assert.All(assigned, r =>
         {
-            Assert.Equal(ServiceSuggestionStatus.Assigned, r.Status);
+            Assert.Equal(OfferingSuggestionStatus.Assigned, r.Status);
             Assert.Equal(offeringId, r.OfferingId);
             Assert.NotNull(r.ResolvedAt);
         });
-        Assert.Equal(ServiceSuggestionStatus.Pending, Assert.Single(rows, r => r.NormalizedText == $"otro {token}").Status);
+        Assert.Equal(OfferingSuggestionStatus.Pending, Assert.Single(rows, r => r.NormalizedText == $"otro {token}").Status);
         Assert.Equal($"otro {token}", Assert.Single(await GetGroupsAsync(token)).GetProperty("normalizedText").GetString());
         Assert.Empty((await LoadOfferingAsync(offeringId)).Keywords);
     }
@@ -584,7 +584,7 @@ public class ServiceSuggestionTests(AuthApiFactory factory)
             new { normalizedText = longText, offeringId, addAsKeyword = true });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal(ServiceSuggestionStatus.Pending, Assert.Single(await LoadSuggestionsAsync(token)).Status);
+        Assert.Equal(OfferingSuggestionStatus.Pending, Assert.Single(await LoadSuggestionsAsync(token)).Status);
     }
 
     [Fact]
@@ -610,7 +610,7 @@ public class ServiceSuggestionTests(AuthApiFactory factory)
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal("offering_not_found", await ReadCodeAsync(response));
-        Assert.Equal(ServiceSuggestionStatus.Pending, Assert.Single(await LoadSuggestionsAsync(token)).Status);
+        Assert.Equal(OfferingSuggestionStatus.Pending, Assert.Single(await LoadSuggestionsAsync(token)).Status);
     }
 
     [Fact]
@@ -656,7 +656,7 @@ public class ServiceSuggestionTests(AuthApiFactory factory)
         Assert.Equal(2, rows.Count);
         Assert.All(rows, r =>
         {
-            Assert.Equal(ServiceSuggestionStatus.Dismissed, r.Status);
+            Assert.Equal(OfferingSuggestionStatus.Dismissed, r.Status);
             Assert.NotNull(r.ResolvedAt);
             Assert.Null(r.OfferingId);
         });
@@ -818,17 +818,17 @@ public class ServiceSuggestionTests(AuthApiFactory factory)
         return await CreateOfferingAsync(categoryId, $"Offering {token}", keywords);
     }
 
-    private static ServiceSuggestion NewRow(string text, int providerId) => new()
+    private static OfferingSuggestion NewRow(string text, int providerId) => new()
     {
         Text = text,
-        NormalizedText = ServiceSuggestionText.Normalize(text),
+        NormalizedText = OfferingSuggestionText.Normalize(text),
         ProviderId = providerId,
-        Status = ServiceSuggestionStatus.Pending,
+        Status = OfferingSuggestionStatus.Pending,
         CreatedAt = DateTime.UtcNow
     };
 
-    private Task<List<ServiceSuggestion>> LoadSuggestionsAsync(string token)
-        => WithDbAsync(db => db.ServiceSuggestions.AsNoTracking()
+    private Task<List<OfferingSuggestion>> LoadSuggestionsAsync(string token)
+        => WithDbAsync(db => db.OfferingSuggestions.AsNoTracking()
             .Where(s => s.NormalizedText.Contains(token))
             .OrderBy(s => s.Id)
             .ToListAsync());
