@@ -10,6 +10,10 @@ public class ProviderConsent
     public int? ProviderId { get; set; }
     public Provider? Provider { get; set; }
 
+    // The person who accepted. Unlike ProviderId, it survives the ficha being deleted, so the proof can be found
+    // by account (email). NULL on rows created before this column existed that could not be linked.
+    public Guid? UserId { get; set; }
+
     // HMAC-SHA256 del celular normalizado, en hexadecimal. Nunca el número en claro.
     [MaxLength(64)]
     public required string PhoneHash { get; set; }

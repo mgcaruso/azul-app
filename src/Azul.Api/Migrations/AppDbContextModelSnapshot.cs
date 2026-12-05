@@ -258,11 +258,16 @@ namespace Azul.Api.Migrations
                     b.Property<DateTime?>("RevokedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ProviderId")
                         .IsUnique()
                         .HasFilter("\"RevokedAt\" IS NULL");
+
+                    b.HasIndex("UserId");
 
                     b.ToTable("ProviderConsents", t =>
                         {
@@ -506,6 +511,11 @@ namespace Azul.Api.Migrations
                     b.HasOne("Azul.Api.Entities.Provider", "Provider")
                         .WithMany("Consents")
                         .HasForeignKey("ProviderId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Azul.Api.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Provider");
