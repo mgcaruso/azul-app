@@ -1,7 +1,9 @@
 using Azul.Api.Common.Exceptions;
 using Azul.Api.Data;
+using Azul.Api.Data.Configurations;
 using Azul.Api.DTOs.Providers;
 using Azul.Api.Entities;
+using Azul.Api.Services.Suggestions;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -43,6 +45,7 @@ public class ProviderWriteService(
             UserId = userId
         };
         ApplyFields(provider, providerSaveDto);
+        SyncSuggestions(provider, providerSaveDto.SuggestedServices, now);
 
         // Se guarda junto con el Provider: un solo SaveChanges, una sola transacción.
         provider.Consents.Add(new ProviderConsent
@@ -70,10 +73,18 @@ public class ProviderWriteService(
                            .Include(p => p.Offerings)
                            .Include(p => p.Contact)
                            .Include(p => p.Consents.Where(c => c.RevokedAt == null))
+                           .Include(p => p.OfferingSuggestions.Where(s => s.Status == OfferingSuggestionStatus.Pending))
                            .FirstOrDefaultAsync(p => p.Id == id)
                        ?? throw new NotFoundException("provider", id);
 
         var offeringIds = providerSaveDto.OfferingIds.Distinct().ToList();
+
+        // A public ficha must keep at least one service from the catalog: suggestions alone do not count until an admin resolves them.
+        if (provider.Status == ProviderStatus.Published && offeringIds.Count == 0)
+        {
+            throw ValidationFailedException.ForField("offeringIds", "A published ficha needs at least one service from the catalog.");
+        }
+
         await EnsureOfferingsExist(offeringIds);
         await EnsureInstagramIsFree(providerSaveDto.InstagramUsername, excludeId: id);
 
@@ -81,6 +92,7 @@ public class ProviderWriteService(
         ApplyFields(provider, providerSaveDto);
         provider.UpdatedAt = now;
         RenewConsentIfPhoneChanged(provider, now);
+        SyncSuggestions(provider, providerSaveDto.SuggestedServices, now);
 
         provider.Offerings.RemoveAll(po => !offeringIds.Contains(po.OfferingId));
         var currentIds = provider.Offerings.Select(po => po.OfferingId).ToList();
@@ -96,6 +108,11 @@ public class ProviderWriteService(
     {
         // Revoke and delete in one transaction: either both happen or neither does.
         await using var transaction = await dbContext.Database.BeginTransactionAsync();
+
+        // Pending suggestions of a deleted ficha would still be counted for the admin; resolved ones stay as a record.
+        await dbContext.OfferingSuggestions
+            .Where(s => s.ProviderId == id && s.Status == OfferingSuggestionStatus.Pending)
+            .ExecuteDeleteAsync();
 
         // The consent row is kept as a record (its ProviderId becomes NULL), so it must show it is no longer in force.
         await dbContext.ProviderConsents
@@ -160,12 +177,30 @@ public class ProviderWriteService(
             throw new ConflictException(InvalidStatusTransitionCode, message);
         }
 
+        await EnsureCanBePublishedAsync(providerDb.Id);
+
         var now = DateTime.UtcNow;
         providerDb.Status = ProviderStatus.Published;
         providerDb.FirstPublishedAt ??= now;
         providerDb.UpdatedAt = now;
         await dbContext.SaveChangesAsync();
         logger.LogInformation("Ficha {ProviderId} publicada", id);
+    }
+
+    // A ficha with suggestions nobody resolved yet cannot go public, and neither can one left with no services
+    // (for example when its only suggestion was dismissed).
+    private async Task EnsureCanBePublishedAsync(int providerId)
+    {
+        if (await dbContext.OfferingSuggestions.AnyAsync(s =>
+                s.ProviderId == providerId && s.Status == OfferingSuggestionStatus.Pending))
+        {
+            throw OfferingSuggestionErrors.UnresolvedSuggestions();
+        }
+
+        if (!await dbContext.ProviderOfferings.AnyAsync(po => po.ProviderId == providerId))
+        {
+            throw OfferingSuggestionErrors.NoOfferings();
+        }
     }
 
     // POST /api/admin/providers/{id}/suspend: solo se suspenden perfiles Published.
@@ -279,6 +314,44 @@ public class ProviderWriteService(
         provider.Hours = dto.Hours;
     }
 
+    // Makes the pending suggestions of the ficha match the request (already normalized, without repeats). Null leaves them
+    // as they are. The ones that stay are kept untouched, resolved ones are never changed. Expects the pending ones loaded.
+    private void SyncSuggestions(Provider provider, List<string>? suggestedServices, DateTime now)
+    {
+        if (suggestedServices is null)
+        {
+            return;
+        }
+
+        var requested = suggestedServices
+            .Select(text => (Text: text, Normalized: OfferingSuggestionText.Normalize(text)))
+            .ToList();
+        var requestedKeys = requested.Select(r => r.Normalized).ToHashSet();
+
+        // Deleted explicitly: taking them out of the collection would only clear their ProviderId and leave them loose.
+        var removed = provider.OfferingSuggestions
+            .Where(s => s.Status == OfferingSuggestionStatus.Pending && !requestedKeys.Contains(s.NormalizedText))
+            .ToList();
+        dbContext.OfferingSuggestions.RemoveRange(removed);
+        provider.OfferingSuggestions.RemoveAll(removed.Contains);
+
+        var pendingKeys = provider.OfferingSuggestions
+            .Where(s => s.Status == OfferingSuggestionStatus.Pending)
+            .Select(s => s.NormalizedText)
+            .ToHashSet();
+        foreach (var (text, normalized) in requested.Where(r => !pendingKeys.Contains(r.Normalized)))
+        {
+            provider.OfferingSuggestions.Add(new OfferingSuggestion
+            {
+                Text = text,
+                NormalizedText = normalized,
+                UserId = provider.UserId,
+                Status = OfferingSuggestionStatus.Pending,
+                CreatedAt = now
+            });
+        }
+    }
+
     private async Task EnsureInstagramIsFree(string? instagramUsername, int? excludeId = null)
     {
         if (instagramUsername is null)
@@ -308,6 +381,15 @@ public class ProviderWriteService(
             throw DuplicateInstagram();
         }
         
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException
+                                           {
+                                               SqlState: PostgresErrorCodes.UniqueViolation,
+                                               ConstraintName: OfferingSuggestionConfiguration.PendingPerProviderIndex
+                                           })
+        {
+            throw OfferingSuggestionErrors.DuplicateSuggestion();
+        }
+
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException
                                            {
                                                SqlState: PostgresErrorCodes.UniqueViolation,

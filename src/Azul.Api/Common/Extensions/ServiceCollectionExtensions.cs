@@ -7,6 +7,7 @@ using Azul.Api.Services.Catalog;
 using Azul.Api.Services.Categories;
 using Azul.Api.Services.Offerings;
 using Azul.Api.Services.Providers;
+using Azul.Api.Services.Suggestions;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 
@@ -33,6 +34,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IOfferingService, OfferingService>();
         services.AddScoped<IProviderReadService, ProviderReadService>();
         services.AddScoped<IProviderWriteService, ProviderWriteService>();
+        services.AddScoped<IOfferingSuggestionService, OfferingSuggestionService>();
         services.AddScoped<ICatalogService, CatalogService>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IAdministratorService, AdministratorService>();

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Azul.Api.DTOs.Providers;
+using Azul.Api.Services.Suggestions;
 
 namespace Azul.Api.Services.Providers;
 
@@ -20,6 +21,18 @@ public static class ProviderSaveDtoNormalizer
         dto.CallPhone = NormalizePhone(dto.CallPhone);
         dto.ExtraUrl = Clean(dto.ExtraUrl);
         dto.InstagramUsername = NormalizeInstagram(dto.InstagramUsername);
+        dto.SuggestedServices = NormalizeSuggestions(dto.SuggestedServices);
+    }
+
+    // Cleans each text, drops the empty ones and the ones that repeat another once normalized (same text without
+    // tildes or capitals). Null stays null: it means "do not touch the suggestions".
+    public static List<string>? NormalizeSuggestions(List<string>? suggestions)
+    {
+        return suggestions?
+            .Select(OfferingSuggestionText.Clean)
+            .Where(text => text.Length > 0)
+            .DistinctBy(OfferingSuggestionText.Normalize)
+            .ToList();
     }
 
     // No corrige números: solo quita los adornos (espacios, guiones, puntos y paréntesis) para que

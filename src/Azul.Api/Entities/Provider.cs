@@ -46,6 +46,9 @@ public class Provider
 
     public List<ProviderConsent> Consents { get; set; } = [];
 
+    // Services the owner asked for that are not in the catalog (pending, assigned or dismissed).
+    public List<OfferingSuggestion> OfferingSuggestions { get; set; } = [];
+
     // Por ahora, como no está decidido cómo se va a lanzar la app, y para hacer precargas masivas para testear performance, nos quedamos con que el user sea opcional.
     public Guid? UserId { get; set; }
     public AppUser? User { get; set; }

@@ -11,4 +11,10 @@ public class MyProviderDto : ProviderDto
     public ProviderStatus Status { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? FirstPublishedAt { get; set; }
+
+    // Raw text of the services suggested and not resolved yet (shown as "under review").
+    public List<string> PendingSuggestions { get; set; } = [];
+
+    // Raw text of the suggestions an admin dismissed, only while the ficha has no service at all (it needs the owner's attention).
+    public List<string> DismissedSuggestions { get; set; } = [];
 }
