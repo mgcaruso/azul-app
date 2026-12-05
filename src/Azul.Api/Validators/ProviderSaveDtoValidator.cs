@@ -58,7 +58,6 @@ public partial class ProviderSaveDtoValidator : AbstractValidator<ProviderSaveDt
         RuleFor(x => x.Address).MaximumLength(150).WithMessage("La dirección no puede superar los 150 caracteres.");
         RuleFor(x => x.Hours).MaximumLength(200).WithMessage("Los horarios no pueden superar los 200 caracteres.");
         RuleFor(x => x.Description).MaximumLength(500).WithMessage("La descripción no puede superar los 500 caracteres.");
-        RuleFor(x => x.PhotoKey).MaximumLength(200).WithMessage("La foto no puede superar los 200 caracteres.");
 
         // Hace falta al menos un teléfono: WhatsApp o fijo.
         RuleFor(x => x.PhoneNumber)

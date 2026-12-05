@@ -11,4 +11,7 @@ public class AdminProviderSearchQuery : ProviderSearchQuery
     // Se repite en la URL (?status=Pending&status=Suspended). Entre estados es "o"; vacío = todos.
     [FromQuery(Name = "status")]
     public List<ProviderStatus> Statuses { get; set; } = [];
+
+    // true: only fichas edited by their owner and not reviewed yet ("Editadas").
+    public bool? Unreviewed { get; set; }
 }

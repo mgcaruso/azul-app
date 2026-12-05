@@ -9,7 +9,8 @@ namespace Azul.Api.Controllers;
 [Route("api/admin/providers")]
 public class AdminProvidersController(
     IProviderReadService providerReadService,
-    IProviderWriteService providerWriteService) : AdminControllerBase
+    IProviderWriteService providerWriteService,
+    IProviderPhotoService providerPhotoService) : AdminControllerBase
 {
     [HttpPut("{id:int}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -57,6 +58,26 @@ public class AdminProvidersController(
     public async Task<ActionResult> Reject(int id)
     {
         await providerWriteService.RejectAsync(id);
+        return NoContent();
+    }
+
+    // The ficha was edited by its owner and the admin checked it: it leaves the "Editadas" list.
+    [HttpPost("{id:int}/mark-reviewed")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult> MarkReviewed(int id)
+    {
+        await providerWriteService.MarkReviewedAsync(id);
+        return NoContent();
+    }
+
+    // Takes down the photo of a ficha (for example an inappropriate one). The ficha keeps its status.
+    [HttpDelete("{id:int}/photo")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult> DeletePhoto(int id)
+    {
+        await providerPhotoService.DeleteAsync(id);
         return NoContent();
     }
 

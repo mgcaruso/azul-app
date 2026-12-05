@@ -123,6 +123,7 @@ public static class ProviderProjections
             LastName = p.LastName,
             PhotoKey = p.PhotoKey,
             Status = p.Status,
+            HasUnreviewedChanges = p.HasUnreviewedChanges,
             CreatedAt = p.CreatedAt,
             FirstPublishedAt = p.FirstPublishedAt,
             PendingSuggestions = p.OfferingSuggestions
@@ -141,6 +142,7 @@ public static class ProviderProjections
             PhoneNumber = p.Contact.PhoneNumber,
             CallPhone = p.Contact.CallPhone,
             Status = p.Status,
+            HasUnreviewedChanges = p.HasUnreviewedChanges,
             CreatedAt = p.CreatedAt
         };
 }

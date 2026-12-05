@@ -232,6 +232,9 @@ namespace Azul.Api.Migrations
                     b.Property<DateTime?>("FirstPublishedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("HasUnreviewedChanges")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Hours")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");

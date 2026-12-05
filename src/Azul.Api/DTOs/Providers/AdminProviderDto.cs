@@ -9,6 +9,7 @@ public class AdminProviderDto : ProviderDto
     public string? PhotoKey { get; set; }
 
     public ProviderStatus Status { get; set; }
+    public bool HasUnreviewedChanges { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? FirstPublishedAt { get; set; }
 

@@ -10,6 +10,15 @@ public static class ConfigurationExtensions
         Require(configuration, "Photos:BaseUrl");
         Require(configuration, "Google:ClientId");
         RequireNonEmptyList(configuration.GetSection("Admin:BootstrapEmails"));
+
+        // Production must not fall back to the local photo folder: Cloud Run's disk is lost on every restart.
+        if (configuration["ASPNETCORE_ENVIRONMENT"] == "Production")
+        {
+            Require(configuration, "R2:AccountId");
+            Require(configuration, "R2:Bucket");
+            Require(configuration, "R2:AccessKeyId");
+            Require(configuration, "R2:SecretAccessKey");
+        }
     }
 
     // A list setting (Admin__BootstrapEmails__0, __1...) must have at least one non-blank entry.

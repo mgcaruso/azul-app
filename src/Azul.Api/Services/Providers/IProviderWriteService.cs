@@ -15,4 +15,5 @@ public interface IProviderWriteService
     Task PublishAsync(int id);
     Task SuspendAsync(int id);
     Task RejectAsync(int id);
+    Task MarkReviewedAsync(int id);
 }

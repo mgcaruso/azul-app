@@ -36,6 +36,10 @@ public class Provider
 
     public DateTime? FirstPublishedAt { get; set; }
 
+    // The owner changed the data or the photo of a published ficha and no admin has looked at it yet
+    // ("Editada" in the panel). Publishing or "mark reviewed" clears it.
+    public bool HasUnreviewedChanges { get; set; }
+
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 

@@ -11,5 +11,6 @@ public class AdminProviderListItemDto
     public string? PhoneNumber { get; set; }
     public string? CallPhone { get; set; }
     public ProviderStatus Status { get; set; }
+    public bool HasUnreviewedChanges { get; set; }
     public DateTime CreatedAt { get; set; }
 }

@@ -76,14 +76,16 @@ public class MyProviderEditTests(AuthApiFactory factory)
     }
 
     [Fact]
-    public async Task Update_with_photo_key_replaces_the_photo()
+    public async Task Update_ignores_a_photo_key_sent_by_the_owner()
     {
         var (client, providerId) = await ClientWithProviderAsync();
+        await WithDbAsync(db => db.Providers.Where(p => p.Id == providerId)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.PhotoKey, "providers/1/x.webp")));
 
-        var response = await client.PutAsJsonAsync(MyProviderUrl, ProviderBody(photoKey: "providers/1/new.webp"));
+        var response = await client.PutAsJsonAsync(MyProviderUrl, ProviderBody(photoKey: "providers/2/someone-else.webp"));
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        Assert.Equal("providers/1/new.webp", (await LoadProviderAsync(providerId)).PhotoKey);
+        Assert.Equal("providers/1/x.webp", (await LoadProviderAsync(providerId)).PhotoKey);
     }
 
     [Fact]

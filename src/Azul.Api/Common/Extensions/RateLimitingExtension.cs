@@ -37,9 +37,12 @@ public static class RateLimitingExtensions
                     _ => new FixedWindowRateLimiterOptions
                         { PermitLimit = rateLimit.SignupPerHour, Window = TimeSpan.FromHours(1) }));
 
+            // Per signed-in user (the endpoint requires a session), so people sharing an IP do not block each other.
             options.AddPolicy("photo-upload", context =>
                 RateLimitPartition.GetFixedWindowLimiter(
-                    context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    context.User.Identity?.IsAuthenticated == true
+                        ? $"user:{context.User.FindFirstValue(ClaimTypes.NameIdentifier)}"
+                        : $"ip:{context.Connection.RemoteIpAddress?.ToString() ?? "unknown"}",
                     _ => new FixedWindowRateLimiterOptions
                         { PermitLimit = rateLimit.PhotoUploadPerHour, Window = TimeSpan.FromHours(1) }));
 
