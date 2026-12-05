@@ -1,0 +1,125 @@
+# Backs up the production database (Neon) with pg_dump and stores it as a private artifact.
+# Runs every day at 03:00 Argentina time, by hand (Actions -> "Backup DB" -> Run workflow),
+# and as the first job of "Migrar base".
+#
+# Restore test and production restore steps: see doc 43-backup-base.md.
+name: Backup DB
+
+on:
+  schedule:
+    - cron: "0 6 * * *" # 06:00 UTC = 03:00 Argentina
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      retention-days:
+        description: "Days to keep the backup artifact"
+        type: number
+        required: false
+        default: 14
+  
+  # No concurrency group on purpose: the dump only reads, and "Migrar base" (group
+  # produccion-api) calls this workflow, so sharing the group could make them wait on each other.
+
+permissions:
+  contents: read
+  id-token: write # Workload Identity Federation
+
+env:
+  GCP_PROJECT: azul-encuentra
+  # pg_dump must be the same major version as Neon or newer (Neon runs Postgres 18).
+  PG_IMAGE: postgres:18
+
+jobs:
+  backup:
+    name: Dump Neon database
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    
+    steps:
+      - name: Sign in to Google Cloud (no JSON keys)
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+
+      - uses: google-github-actions/setup-gcloud@v3
+      
+      # The secret is an ADO.NET connection string (Host=...;Database=...).
+      # pg_dump uses libpq, which reads PGHOST, PGDATABASE, PGUSER, PGPASSWORD and PGSSLMODE instead.
+      - name: Read connection string into libpq variables
+        run: |
+          conn="$(gcloud secrets versions access latest --secret=azul-db-connection --project="$GCP_PROJECT")"
+          echo "::add-mask::$conn"
+          
+          host=""; db=""; user=""; pass=""
+          IFS=';' read -ra parts <<< "$conn"
+          for part in "${parts[@]}"; do
+            key="$(echo "${part%%=*}" | tr '[:upper:]' '[:lower:]' | xargs)"
+            value="${part#*=}"
+            case "$key" in
+              host|server)               host="${value/-pooler/}" ;; # pg_dump needs the direct host, not the pooler
+              database)                  db="$value" ;;
+              username|"user id"|user)   user="$value" ;;
+              password)                  pass="$value" ;;
+            esac
+          done
+          
+          if [ -z "$host" ] || [ -z "$db" ] || [ -z "$user" ] || [ -z "$pass" ]; then
+            echo "::error::Could not read host, database, username or password from the connection string."
+            exit 1
+          fi
+          
+          echo "::add-mask::$host"
+          echo "::add-mask::$pass"
+          {
+            echo "PGHOST=$host"
+            echo "PGDATABASE=$db"
+            echo "PGUSER=$user"
+            echo "PGPASSWORD=$pass"
+            echo "PGSSLMODE=require"
+            echo "FILE=azul-$(date -u +%Y%m%d-%H%M)-${{ github.event_name }}.dump"
+          } >> "$GITHUB_ENV"
+
+      - name: Run pg_dump
+        run: |
+          # Neon sleeps after 5 minutes: retry if the first connection fails.
+          for attempt in 1 2 3; do
+            if docker run --rm \
+                 -e PGHOST -e PGDATABASE -e PGUSER -e PGPASSWORD -e PGSSLMODE \
+                 -v "$PWD:/backup" "$PG_IMAGE" \
+                 pg_dump --format=custom --no-owner --no-acl --file="/backup/$FILE"; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::pg_dump failed after 3 attempts."
+              exit 1
+            fi
+            echo "Neon did not respond (attempt $attempt). Retrying in 10 s..."
+            sleep 10
+          done
+          test -s "$FILE"
+          ls -lh "$FILE"
+
+      - name: Upload backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.FILE }}
+          path: ${{ env.FILE }}
+          retention-days: ${{ inputs.retention-days || 14 }}
+          if-no-files-found: error
+          compression-level: 0 # custom format is already compressed
+
+      - name: Summary
+        run: |
+          size="$(du -h "$FILE" | cut -f1)"
+          {
+            echo "### Database backup done ✅"
+            echo ""
+            echo "| | |"
+            echo "|---|---|"
+            echo "| File | \`$FILE\` |"
+            echo "| Size | $size |"
+            echo "| Kept for | ${{ inputs.retention-days || 14 }} days |"
+          } >> "$GITHUB_STEP_SUMMARY"
+ 

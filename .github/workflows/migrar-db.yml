@@ -28,8 +28,15 @@ env:
   Google__ClientId: no-se-usa
 
 jobs:
+  # Backup first: if it fails, the migration does not start.
+  backup:
+    uses: ./.github/workflows/backup-db.yml
+    with:
+      retention-days: 30
+
   migrar:
     name: Aplicar migraciones en Neon
+    needs: backup
     # Solo desde main: si alguien elige otra rama en el botón, no corre.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest

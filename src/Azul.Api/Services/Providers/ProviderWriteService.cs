@@ -265,7 +265,12 @@ public class ProviderWriteService(
         provider.LastName = isIndividual ? dto.LastName : null;
         provider.DisplayName = isIndividual ? $"{dto.FirstName} {dto.LastName}" : dto.DisplayName!;
         provider.Description = dto.Description;
-        provider.PhotoKey = dto.PhotoKey;
+        // A request without a photo key keeps the current photo; one with a key replaces it.
+        // The upload flow will become the only writer of this field (see the TODO in ProviderSaveDto).
+        if (dto.PhotoKey is not null)
+        {
+            provider.PhotoKey = dto.PhotoKey;
+        }
         provider.Contact.PhoneNumber = dto.PhoneNumber;
         provider.Contact.CallPhone = dto.CallPhone;
         provider.Contact.InstagramUsername = dto.InstagramUsername;

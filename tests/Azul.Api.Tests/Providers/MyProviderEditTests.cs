@@ -63,6 +63,30 @@ public class MyProviderEditTests(AuthApiFactory factory)
     }
 
     [Fact]
+    public async Task Update_without_photo_key_keeps_the_current_photo()
+    {
+        var (client, providerId) = await ClientWithProviderAsync();
+        await WithDbAsync(db => db.Providers.Where(p => p.Id == providerId)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.PhotoKey, "providers/1/x.webp")));
+
+        var response = await client.PutAsJsonAsync(MyProviderUrl, ProviderBody(lastName: "Edited"));
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal("providers/1/x.webp", (await LoadProviderAsync(providerId)).PhotoKey);
+    }
+
+    [Fact]
+    public async Task Update_with_photo_key_replaces_the_photo()
+    {
+        var (client, providerId) = await ClientWithProviderAsync();
+
+        var response = await client.PutAsJsonAsync(MyProviderUrl, ProviderBody(photoKey: "providers/1/new.webp"));
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal("providers/1/new.webp", (await LoadProviderAsync(providerId)).PhotoKey);
+    }
+
+    [Fact]
     public async Task Get_mine_returns_first_and_last_name_of_an_individual()
     {
         var (client, _) = await ClientWithProviderAsync();
@@ -288,11 +312,12 @@ public class MyProviderEditTests(AuthApiFactory factory)
     private static string RandomPhone() => $"+549228{Random.Shared.Next(1_000_000, 9_999_999)}";
 
     // phoneNumber defaults to a random one; pass null explicitly to send no phone at all.
-    private static object ProviderBody(string? phoneNumber = "random", string lastName = "Test") => new
+    private static object ProviderBody(string? phoneNumber = "random", string lastName = "Test", string? photoKey = null) => new
     {
         type = "Individual",
         firstName = "Ana",
         lastName,
+        photoKey,
         phoneNumber = phoneNumber == "random" ? RandomPhone() : phoneNumber,
         offeringIds = new[] { OfferingId },
         acceptedTerms = true
