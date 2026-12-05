@@ -63,6 +63,18 @@ public class MyProviderEditTests(AuthApiFactory factory)
     }
 
     [Fact]
+    public async Task Get_mine_returns_first_and_last_name_of_an_individual()
+    {
+        var (client, _) = await ClientWithProviderAsync();
+
+        var mine = await client.GetFromJsonAsync<JsonElement>(MyProviderUrl);
+
+        Assert.Equal("Ana Test", mine.GetProperty("displayName").GetString());
+        Assert.Equal("Ana", mine.GetProperty("firstName").GetString());
+        Assert.Equal("Test", mine.GetProperty("lastName").GetString());
+    }
+
+    [Fact]
     public async Task Update_published_ficha_stays_published()
     {
         var (client, providerId) = await ClientWithProviderAsync();

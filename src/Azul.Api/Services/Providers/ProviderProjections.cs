@@ -64,6 +64,8 @@ public static class ProviderProjections
         {
             Id = p.Id,
             DisplayName = p.DisplayName,
+            FirstName = p.FirstName,
+            LastName = p.LastName,
             Type = p.Type,
             Description = p.Description,
             PhotoUrl = p.PhotoKey == null ? null : photoBaseUrl + p.PhotoKey,

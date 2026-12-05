@@ -5,6 +5,9 @@ namespace Azul.Api.DTOs.Providers;
 // La ficha vista por su dueña: lo público más el estado de la revisión.
 public class MyProviderDto : ProviderDto
 {
+    // Only set for Individual: the edit form uses them instead of splitting DisplayName. Null for the other types.
+    public string? FirstName { get; set; }
+    public string? LastName { get; set; }
     public ProviderStatus Status { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? FirstPublishedAt { get; set; }
