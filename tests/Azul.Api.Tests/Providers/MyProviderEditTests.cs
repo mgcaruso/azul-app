@@ -142,6 +142,45 @@ public class MyProviderEditTests(AuthApiFactory factory)
         Assert.Equal(expectedCategoryId, json.RootElement.GetProperty("mainCategory").GetProperty("id").GetInt32());
     }
 
+    [Fact]
+    public async Task Consent_is_linked_to_the_account_that_created_the_ficha()
+    {
+        var (client, providerId) = await ClientWithProviderAsync();
+        var me = await client.GetFromJsonAsync<MeDto>("/api/me");
+
+        var consent = Assert.Single(await LoadConsentsAsync(providerId));
+
+        Assert.Equal(me!.Id, consent.UserId);
+    }
+
+    [Fact]
+    public async Task Renewed_consent_keeps_the_account_link()
+    {
+        var (client, providerId) = await ClientWithProviderAsync();
+        var me = await client.GetFromJsonAsync<MeDto>("/api/me");
+
+        await client.PutAsJsonAsync(MyProviderUrl, ProviderBody(phoneNumber: RandomPhone()));
+
+        var consents = await LoadConsentsAsync(providerId);
+        Assert.Equal(2, consents.Count);
+        Assert.All(consents, c => Assert.Equal(me!.Id, c.UserId));
+    }
+
+    [Fact]
+    public async Task Editing_links_an_old_consent_that_had_no_account()
+    {
+        var phone = RandomPhone();
+        var (client, providerId) = await ClientWithProviderAsync(phone);
+        await WithDbAsync(db => db.ProviderConsents
+            .Where(c => c.ProviderId == providerId)
+            .ExecuteUpdateAsync(s => s.SetProperty(c => c.UserId, (Guid?)null)));
+
+        await client.PutAsJsonAsync(MyProviderUrl, ProviderBody(phoneNumber: phone, lastName: "Edited"));
+
+        var consent = Assert.Single(await LoadConsentsAsync(providerId));
+        Assert.NotNull(consent.UserId);
+    }
+
     // ---------- DELETE ----------
 
     [Fact]
@@ -184,6 +223,7 @@ public class MyProviderEditTests(AuthApiFactory factory)
         // The consent stays as a record, detached from the deleted ficha and no longer in force.
         var consent = await LoadConsentAsync(consentId);
         Assert.Null(consent.ProviderId);
+        Assert.NotNull(consent.UserId);
         Assert.NotNull(consent.RevokedAt);
     }
 

@@ -48,6 +48,7 @@ public class ProviderWriteService(
         provider.Consents.Add(new ProviderConsent
         {
             PhoneHash = HashConsentPhone(provider),
+            UserId = userId,
             AcceptedAt = now
         });
 
@@ -234,6 +235,12 @@ public class ProviderWriteService(
         var newHash = HashConsentPhone(provider);
         var current = provider.Consents.SingleOrDefault();
 
+        // Consents created before UserId existed get linked to the account the next time the owner edits.
+        if (current is not null)
+        {
+            current.UserId ??= provider.UserId;
+        }
+
         if (current?.PhoneHash == newHash)
         {
             return;
@@ -244,7 +251,7 @@ public class ProviderWriteService(
             current.RevokedAt = now;
         }
 
-        provider.Consents.Add(new ProviderConsent { PhoneHash = newHash, AcceptedAt = now });
+        provider.Consents.Add(new ProviderConsent { PhoneHash = newHash, UserId = provider.UserId, AcceptedAt = now });
     }
 
     // Copia los datos del request (ya normalizado y validado) al Provider.

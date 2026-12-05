@@ -13,6 +13,15 @@ public class ProviderConsentConfiguration : IEntityTypeConfiguration<ProviderCon
             .HasForeignKey(x => x.ProviderId)
             .OnDelete(DeleteBehavior.SetNull);
 
+        // The consent is a record: if the account is ever deleted, the row stays (only the link is cleared).
+        pc.HasOne<AppUser>()
+            .WithMany()
+            .HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        // To find the proof of acceptance by account.
+        pc.HasIndex(x => x.UserId);
+
         // Un solo consentimiento vigente por proveedor.
         pc.HasIndex(x => x.ProviderId)
             .IsUnique()
