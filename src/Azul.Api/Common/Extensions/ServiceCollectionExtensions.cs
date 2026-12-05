@@ -5,6 +5,7 @@ using Azul.Api.Services.Administrators;
 using Azul.Api.Services.Auth;
 using Azul.Api.Services.Catalog;
 using Azul.Api.Services.Categories;
+using Azul.Api.Services.Images;
 using Azul.Api.Services.Offerings;
 using Azul.Api.Services.Providers;
 using Azul.Api.Services.Suggestions;
@@ -40,9 +41,24 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAdministratorService, AdministratorService>();
         services.AddSingleton<IPhoneHasher, PhoneHasher>();
         services.AddSingleton<IGoogleTokenValidator, GoogleTokenValidator>();
+        services.AddSingleton<PhotoProcessor>();
+        AddImageStorage(services, configuration);
 
         services.AddValidatorsFromAssemblyContaining<Program>();
 
         return services;
+    }
+
+    // With an R2 bucket configured, photos go to Cloudflare R2; without one (development), to wwwroot/photos.
+    private static void AddImageStorage(IServiceCollection services, IConfiguration configuration)
+    {
+        if (string.IsNullOrWhiteSpace(configuration["R2:Bucket"]))
+        {
+            services.AddSingleton<IImageStorage, LocalImageStorage>();
+            return;
+        }
+
+        services.Configure<R2Options>(configuration.GetSection("R2"));
+        services.AddSingleton<IImageStorage, R2ImageStorage>();
     }
 }
