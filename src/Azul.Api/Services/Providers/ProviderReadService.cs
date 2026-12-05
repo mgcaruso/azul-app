@@ -23,6 +23,7 @@ public class ProviderReadService(AppDbContext dbContext, IConfiguration configur
         return await dbContext.Providers
             .WhereType(query.Type)
             .WhereInStatuses(query.Statuses)
+            .WhereUnreviewed(query.Unreviewed)
             .WhereMatchesText(query.Text)
             .OrderByDescending(p => p.CreatedAt)
             .ThenBy(p => p.Id)

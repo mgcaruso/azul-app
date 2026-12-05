@@ -3,6 +3,7 @@ using Azul.Api.Data;
 using Azul.Api.Data.Configurations;
 using Azul.Api.DTOs.Providers;
 using Azul.Api.Entities;
+using Azul.Api.Services.Images;
 using Azul.Api.Services.Suggestions;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -13,6 +14,7 @@ namespace Azul.Api.Services.Providers;
 public class ProviderWriteService(
     AppDbContext dbContext,
     IPhoneHasher phoneHasher,
+    IImageStorage imageStorage,
     IConfiguration configuration,
     ILogger<ProviderWriteService> logger) : IProviderWriteService
 {
@@ -64,8 +66,13 @@ public class ProviderWriteService(
         return await LoadByIdAsync(provider.Id);
     }
 
-    // PUT /api/providers/{id}
-    public async Task UpdateAsync(int id, ProviderSaveDto providerSaveDto)
+    // PUT /api/admin/providers/{id}: an admin edit does not mark the ficha as edited.
+    public Task UpdateAsync(int id, ProviderSaveDto providerSaveDto)
+    {
+        return UpdateAsync(id, providerSaveDto, markUnreviewed: false);
+    }
+
+    private async Task UpdateAsync(int id, ProviderSaveDto providerSaveDto, bool markUnreviewed)
     {
         ProviderSaveDtoNormalizer.Normalize(providerSaveDto);
 
@@ -91,6 +98,10 @@ public class ProviderWriteService(
         var now = DateTime.UtcNow;
         ApplyFields(provider, providerSaveDto);
         provider.UpdatedAt = now;
+        if (markUnreviewed)
+        {
+            provider.HasUnreviewedChanges = true;
+        }
         RenewConsentIfPhoneChanged(provider, now);
         SyncSuggestions(provider, providerSaveDto.SuggestedServices, now);
 
@@ -103,9 +114,15 @@ public class ProviderWriteService(
         await SaveChangesCatchingDuplicates();
     }
 
-    // DELETE /api/providers/{id}
+    // DELETE /api/admin/providers/{id} and DELETE /api/me/provider
     public async Task DeleteAsync(int id)
     {
+        // Read before deleting: the photo file is removed once the row is gone.
+        var photoKey = await dbContext.Providers
+            .Where(p => p.Id == id)
+            .Select(p => p.PhotoKey)
+            .FirstOrDefaultAsync();
+
         // Revoke and delete in one transaction: either both happen or neither does.
         await using var transaction = await dbContext.Database.BeginTransactionAsync();
 
@@ -130,6 +147,11 @@ public class ProviderWriteService(
 
         await transaction.CommitAsync();
         logger.LogInformation("Ficha {ProviderId} borrada", id);
+
+        if (photoKey is not null)
+        {
+            await imageStorage.DeleteQuietlyAsync(photoKey, logger);
+        }
     }
 
     // PUT /api/me/provider: the owner edits their ficha. Published stays published and Pending stays Pending.
@@ -143,7 +165,8 @@ public class ProviderWriteService(
             throw new ConflictException(InvalidStatusTransitionCode, GetInvalidStatusMessage("editar", mine.Status));
         }
 
-        await UpdateAsync(mine.Id, providerSaveDto);
+        // On a published ficha the change is public right away, so the admin gets it in "Editadas" to look at later.
+        await UpdateAsync(mine.Id, providerSaveDto, markUnreviewed: mine.Status == ProviderStatus.Published);
     }
 
     // DELETE /api/me/provider: the owner removes their ficha. Allowed in any status (right to erasure, ley 25.326).
@@ -183,8 +206,23 @@ public class ProviderWriteService(
         providerDb.Status = ProviderStatus.Published;
         providerDb.FirstPublishedAt ??= now;
         providerDb.UpdatedAt = now;
+        // The admin just reviewed the whole ficha (photo included) to publish it.
+        providerDb.HasUnreviewedChanges = false;
         await dbContext.SaveChangesAsync();
         logger.LogInformation("Ficha {ProviderId} publicada", id);
+    }
+
+    // POST /api/admin/providers/{id}/mark-reviewed: the admin looked at an edited ficha and it is fine.
+    public async Task MarkReviewedAsync(int id)
+    {
+        var updatedRows = await dbContext.Providers
+            .Where(p => p.Id == id)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.HasUnreviewedChanges, false));
+
+        if (updatedRows == 0)
+        {
+            throw new NotFoundException("provider", id);
+        }
     }
 
     // A ficha with suggestions nobody resolved yet cannot go public, and neither can one left with no services

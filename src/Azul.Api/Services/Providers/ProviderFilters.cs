@@ -15,6 +15,11 @@ public static class ProviderFilters
         return statuses.Count == 0 ? providers : providers.Where(p => statuses.Contains(p.Status));
     }
 
+    public static IQueryable<Provider> WhereUnreviewed(this IQueryable<Provider> providers, bool? unreviewed)
+    {
+        return unreviewed is null ? providers : providers.Where(p => p.HasUnreviewedChanges == unreviewed);
+    }
+
     public static IQueryable<Provider> WhereInCategories(this IQueryable<Provider> providers, List<int> categoryIds)
     {
         if (categoryIds.Count > 0)
