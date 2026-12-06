@@ -16,6 +16,9 @@ Photos__BaseUrl: "https://fotos.azulencuentra.com.ar/"
 R2__AccountId: "06b097cc0524db1b28b95883152a767c"
 R2__Bucket: "azul-photos"
 Admin__BootstrapEmails__0: "mguadalupecaruso@gmail.com"
+# Prelaunch: "true" hides search and public fichas (the API answers 404 not_available_yet).
+# Turn it on together with VITE_PRELAUNCH in the front; set it back to "false" on launch day.
+Launch__IsPrelaunch: "false"
 Google__ClientId: "648987077606-q129ktjsbdfgr5kquhmaktml9nifv80p.apps.googleusercontent.com"
 
 # El navegador le habla a la API a través del Worker (mismo dominio), así que CORS

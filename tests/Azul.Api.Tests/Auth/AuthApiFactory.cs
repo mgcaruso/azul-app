@@ -37,6 +37,7 @@ public class AuthApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("RateLimit:GoogleSignInPerMinute", "1000");
         builder.UseSetting("RateLimit:SignupPerHour", "1000");
         builder.UseSetting("RateLimit:SuggestionPerHour", "1000");
+        builder.UseSetting("RateLimit:WaitlistPerHour", "1000");
         builder.UseSetting("RateLimit:PhotoUploadPerHour", "1000");
         // The general per-IP limit (300 a minute) is for real traffic; the whole suite comes from one address.
         builder.UseSetting("RateLimit:PublicPerMinute", "100000");

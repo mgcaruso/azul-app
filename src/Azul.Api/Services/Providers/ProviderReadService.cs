@@ -216,6 +216,12 @@ public class ProviderReadService(AppDbContext dbContext, IConfiguration configur
     }
 
     // Primero los de perfil más completo; si no alcanzan, completa con los de menor puntaje.
+    // GET /api/providers/count: how many fichas are published (the prelaunch page shows it).
+    public async Task<ProviderCountDto> CountAsync()
+    {
+        return new ProviderCountDto { Published = await GetPublishedProviders().CountAsync() };
+    }
+
     public async Task<List<ProviderSummaryDto>> GetFeaturedAsync()
     {
         var providersDb = await GetPublishedProviders()

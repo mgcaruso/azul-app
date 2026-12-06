@@ -1,4 +1,5 @@
-﻿using Azul.Api.Common.Security;
+using Azul.Api.Common.Launch;
+using Azul.Api.Common.Security;
 using Azul.Api.Data;
 using Azul.Api.Services;
 using Azul.Api.Services.Administrators;
@@ -9,6 +10,7 @@ using Azul.Api.Services.Images;
 using Azul.Api.Services.Offerings;
 using Azul.Api.Services.Providers;
 using Azul.Api.Services.Suggestions;
+using Azul.Api.Services.Waitlist;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 
@@ -31,6 +33,8 @@ public static class ServiceCollectionExtensions
             }
         });
 
+        services.Configure<LaunchOptions>(configuration.GetSection("Launch"));
+
         services.AddScoped<ICategoryService, CategoryService>();
         services.AddScoped<IOfferingService, OfferingService>();
         services.AddScoped<IProviderReadService, ProviderReadService>();
@@ -38,6 +42,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IProviderPhotoService, ProviderPhotoService>();
         services.AddScoped<IOfferingSuggestionService, OfferingSuggestionService>();
         services.AddScoped<ICatalogService, CatalogService>();
+        services.AddScoped<IWaitlistService, WaitlistService>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IAdministratorService, AdministratorService>();
         services.AddSingleton<IPhoneHasher, PhoneHasher>();

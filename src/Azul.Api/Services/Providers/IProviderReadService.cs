@@ -14,5 +14,6 @@ public interface IProviderReadService
     Task<PagedResult<ProviderSummaryDto>> GetByOfferingAsync(int offeringId, PageQuery pageQuery);
     Task<List<ProviderSummaryDto>> GetLatestAsync();
     Task<List<ProviderSummaryDto>> GetFeaturedAsync();
+    Task<ProviderCountDto> CountAsync();
     Task<ProviderSearchPageDto> CatalogSearchAsync(CatalogSearchQuery query);
 }

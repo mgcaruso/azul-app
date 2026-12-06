@@ -1,4 +1,4 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using System.Text.Json;
 using System.Threading.RateLimiting;
 using Azul.Api.Common.Security;
@@ -51,6 +51,12 @@ public static class RateLimitingExtensions
                     context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                     _ => new FixedWindowRateLimiterOptions
                         { PermitLimit = rateLimit.SuggestionPerHour, Window = TimeSpan.FromHours(1) }));
+
+            options.AddPolicy("waitlist", context =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    _ => new FixedWindowRateLimiterOptions
+                        { PermitLimit = rateLimit.WaitlistPerHour, Window = TimeSpan.FromHours(1) }));
 
             options.AddPolicy("search", context =>
                 RateLimitPartition.GetFixedWindowLimiter(

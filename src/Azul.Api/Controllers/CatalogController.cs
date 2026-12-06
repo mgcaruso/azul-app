@@ -1,3 +1,4 @@
+using Azul.Api.Common.Launch;
 using Azul.Api.DTOs.Catalog;
 using Azul.Api.Services.Catalog;
 using Microsoft.AspNetCore.Mvc;
@@ -13,6 +14,7 @@ public class CatalogController(ICatalogService catalogService) : ControllerBase
 {
     // GET /api/catalog/initialize
     [HttpGet("initialize")]
+    [HiddenDuringPrelaunch]
     [ProducesResponseType<CatalogInitializeDto>(StatusCodes.Status200OK)]
     public async Task<ActionResult<CatalogInitializeDto>> GetCatalog()
     {
@@ -21,6 +23,7 @@ public class CatalogController(ICatalogService catalogService) : ControllerBase
 
     // GET /api/search?text=torta&category=3&category=4&providerType=Business&sortBy=Featured&page=1&pageSize=12
     [HttpGet("/api/search")]
+    [HiddenDuringPrelaunch]
     [EnableRateLimiting("search")]
     [ProducesResponseType<CatalogSearchResponseDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
