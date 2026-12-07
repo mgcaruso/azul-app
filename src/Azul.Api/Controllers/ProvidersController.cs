@@ -1,4 +1,5 @@
 ﻿using System.Security.Claims;
+using Azul.Api.Common.Launch;
 using Azul.Api.Common.Pagination;
 using Azul.Api.Common.Security;
 using Azul.Api.DTOs.Providers;
@@ -16,6 +17,7 @@ public class ProvidersController(
     IProviderWriteService providerWriteService) : ControllerBase
 {
     [HttpGet("{id:int}")]
+    [HiddenDuringPrelaunch]
     [ProducesResponseType<ProviderDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ProviderDto>> GetById(int id)
@@ -24,6 +26,7 @@ public class ProvidersController(
     }
 
     [HttpGet("/api/offerings/{offeringId:int}/providers")]
+    [HiddenDuringPrelaunch]
     [ProducesResponseType<PagedResult<ProviderSummaryDto>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
@@ -50,6 +53,7 @@ public class ProvidersController(
     }
 
     [HttpGet("featured")]
+    [HiddenDuringPrelaunch]
     [ProducesResponseType<List<ProviderSummaryDto>>(StatusCodes.Status200OK)]
     public async Task<ActionResult<List<ProviderSummaryDto>>> GetFeatured()
     {

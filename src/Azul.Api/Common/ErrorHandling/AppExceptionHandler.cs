@@ -17,6 +17,8 @@ public class AppExceptionHandler(
         var status = exception switch
         {
             NotFoundException => StatusCodes.Status404NotFound,
+            NotAvailableYetException => StatusCodes.Status404NotFound,
+            ServiceUnavailableException => StatusCodes.Status503ServiceUnavailable,
             ConflictException => StatusCodes.Status409Conflict,
             ValidationFailedException => StatusCodes.Status400BadRequest,
             UnauthorizedException => StatusCodes.Status401Unauthorized,

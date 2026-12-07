@@ -1,7 +1,9 @@
 ﻿using Azul.Api.Data;
 using Azul.Api.Services.Auth;
 using Azul.Api.Services.Images;
+using Azul.Api.Services.Waitlist;
 using Azul.Api.Tests.Images;
+using Azul.Api.Tests.Launch;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -20,6 +22,9 @@ public class AuthApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     // Photos uploaded by the tests (see InMemoryImageStorage).
     public InMemoryImageStorage ImageStorage { get; } = new();
 
+    // Waitlist emails the API sent to the list (Brevo is never called from the tests).
+    public FakeWaitlistSubscriber Waitlist { get; } = new();
+
     public async Task InitializeAsync()
     {
         // Antes de levantar la API, porque al arrancar siembra el catálogo y necesita las tablas.
@@ -37,6 +42,7 @@ public class AuthApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("RateLimit:GoogleSignInPerMinute", "1000");
         builder.UseSetting("RateLimit:SignupPerHour", "1000");
         builder.UseSetting("RateLimit:SuggestionPerHour", "1000");
+        builder.UseSetting("RateLimit:WaitlistPerHour", "1000");
         builder.UseSetting("RateLimit:PhotoUploadPerHour", "1000");
         // The general per-IP limit (300 a minute) is for real traffic; the whole suite comes from one address.
         builder.UseSetting("RateLimit:PublicPerMinute", "100000");
@@ -49,6 +55,7 @@ public class AuthApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         {
             services.AddSingleton<IGoogleTokenValidator, FakeGoogleTokenValidator>();
             services.AddSingleton<IImageStorage>(ImageStorage);
+            services.AddSingleton<IWaitlistSubscriber>(Waitlist);
         });
     }
 

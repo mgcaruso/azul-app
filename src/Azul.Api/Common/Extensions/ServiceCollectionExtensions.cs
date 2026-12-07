@@ -1,4 +1,5 @@
-﻿using Azul.Api.Common.Security;
+﻿using Azul.Api.Common.Launch;
+using Azul.Api.Common.Security;
 using Azul.Api.Data;
 using Azul.Api.Services;
 using Azul.Api.Services.Administrators;
@@ -6,9 +7,11 @@ using Azul.Api.Services.Auth;
 using Azul.Api.Services.Catalog;
 using Azul.Api.Services.Categories;
 using Azul.Api.Services.Images;
+using Azul.Api.Services.Prelaunch;
 using Azul.Api.Services.Offerings;
 using Azul.Api.Services.Providers;
 using Azul.Api.Services.Suggestions;
+using Azul.Api.Services.Waitlist;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 
@@ -31,6 +34,12 @@ public static class ServiceCollectionExtensions
             }
         });
 
+        services.AddOptions<LaunchOptions>()
+            .Bind(configuration.GetSection("Launch"))
+            .Validate(o => o.CategoriesToOpen > 0 && o.ProvidersPerCategory > 0 && o.LatestCount >= 0,
+                "Launch:CategoriesToOpen and Launch:ProvidersPerCategory must be greater than 0, Launch:LatestCount 0 or more.")
+            .ValidateOnStart();
+
         services.AddScoped<ICategoryService, CategoryService>();
         services.AddScoped<IOfferingService, OfferingService>();
         services.AddScoped<IProviderReadService, ProviderReadService>();
@@ -38,12 +47,15 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IProviderPhotoService, ProviderPhotoService>();
         services.AddScoped<IOfferingSuggestionService, OfferingSuggestionService>();
         services.AddScoped<ICatalogService, CatalogService>();
+        services.AddScoped<IWaitlistService, WaitlistService>();
+        services.AddScoped<IPrelaunchService, PrelaunchService>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IAdministratorService, AdministratorService>();
         services.AddSingleton<IPhoneHasher, PhoneHasher>();
         services.AddSingleton<IGoogleTokenValidator, GoogleTokenValidator>();
         services.AddSingleton<PhotoProcessor>();
         AddImageStorage(services, configuration);
+        AddWaitlistSubscriber(services, configuration);
 
         services.AddValidatorsFromAssemblyContaining<Program>();
 
@@ -61,5 +73,23 @@ public static class ServiceCollectionExtensions
 
         services.Configure<R2Options>(configuration.GetSection("R2"));
         services.AddSingleton<IImageStorage, R2ImageStorage>();
+    }
+
+    // With a Brevo key, waitlist emails go to the Brevo list; without one (development), only to the log.
+    private static void AddWaitlistSubscriber(IServiceCollection services, IConfiguration configuration)
+    {
+        if (string.IsNullOrWhiteSpace(configuration["Brevo:ApiKey"]))
+        {
+            services.AddSingleton<IWaitlistSubscriber, LogWaitlistSubscriber>();
+            return;
+        }
+
+        services.Configure<BrevoOptions>(configuration.GetSection("Brevo"));
+        services.AddHttpClient<IWaitlistSubscriber, BrevoWaitlistSubscriber>(client =>
+        {
+            client.BaseAddress = new Uri(BrevoWaitlistSubscriber.BaseUrl);
+            client.DefaultRequestHeaders.Add("api-key", configuration["Brevo:ApiKey"]);
+            client.Timeout = TimeSpan.FromSeconds(10);
+        });
     }
 }

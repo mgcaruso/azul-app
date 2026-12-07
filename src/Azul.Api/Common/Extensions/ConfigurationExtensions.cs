@@ -18,6 +18,10 @@ public static class ConfigurationExtensions
             Require(configuration, "R2:Bucket");
             Require(configuration, "R2:AccessKeyId");
             Require(configuration, "R2:SecretAccessKey");
+
+            // Without them the waitlist emails would only reach the log and be lost.
+            Require(configuration, "Brevo:ApiKey");
+            Require(configuration, "Brevo:WaitlistListId");
         }
     }
 
