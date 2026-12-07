@@ -44,17 +44,24 @@ public class OfferingService(AppDbContext dbContext) : IOfferingService
         }
 
         var text = query.Text?.Trim();
+        var ordered = offerings.OrderBy(o => o.Name).ThenBy(o => o.Id);
         if (!string.IsNullOrWhiteSpace(text))
         {
             var pattern = LikePattern.Contains(text);
+            var startsWith = LikePattern.StartsWith(text);
             offerings = offerings.Where(o =>
                 SearchText.Matches(o.Name, pattern)
                 || o.Keywords.Any(keyword => SearchText.Matches(keyword, pattern)));
+
+            // The names that start with the text come first, so a short word ("pa") shows the most
+            // likely services on the first page; each group keeps the alphabetical order.
+            ordered = offerings
+                .OrderByDescending(o => SearchText.Matches(o.Name, startsWith))
+                .ThenBy(o => o.Name)
+                .ThenBy(o => o.Id);
         }
 
-        return await offerings
-            .OrderBy(o => o.Name)
-            .ThenBy(o => o.Id)
+        return await ordered
             .Select(ToListItemDto)
             .PaginateAsync(query);
     }

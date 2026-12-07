@@ -7,6 +7,10 @@ public static class LikePattern
     public static string Contains(string text)
         => $"%{Escape(text)}%".ToLowerInvariant();
 
+    // Pattern for a "starts with" LIKE, built the same way as Contains.
+    public static string StartsWith(string text)
+        => $"{Escape(text)}%".ToLowerInvariant();
+
     private static string Escape(string value)
         => value.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
 }
