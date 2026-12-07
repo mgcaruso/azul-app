@@ -20,6 +20,9 @@ public class PrelaunchDto
     // Fichas still missing in the candidate categories to open (0 when every candidate is ready).
     public int MissingProviders { get; set; }
 
+    // The last published fichas (up to Launch:LatestCount), newest first. Profile only, no contact.
+    public List<PrelaunchProviderDto> Latest { get; set; } = [];
+
     // Categories, the one with the most published fichas first.
 
     public List<PrelaunchCategoryDto> Categories { get; set; } = [];

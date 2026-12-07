@@ -36,8 +36,8 @@ public static class ServiceCollectionExtensions
 
         services.AddOptions<LaunchOptions>()
             .Bind(configuration.GetSection("Launch"))
-            .Validate(o => o.CategoriesToOpen > 0 && o.ProvidersPerCategory > 0,
-                "Launch:CategoriesToOpen and Launch:ProvidersPerCategory must be greater than 0.")
+            .Validate(o => o.CategoriesToOpen > 0 && o.ProvidersPerCategory > 0 && o.LatestCount >= 0,
+                "Launch:CategoriesToOpen and Launch:ProvidersPerCategory must be greater than 0, Launch:LatestCount 0 or more.")
             .ValidateOnStart();
 
         services.AddScoped<ICategoryService, CategoryService>();

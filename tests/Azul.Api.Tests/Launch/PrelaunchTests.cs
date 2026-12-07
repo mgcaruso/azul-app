@@ -128,6 +128,25 @@ public class PrelaunchTests(AuthApiFactory factory)
             c => c.GetProperty("id").GetInt32() == categoryId);
     }
 
+    [Fact]
+    public async Task Latest_lists_the_newest_published_fichas_without_contact_data()
+    {
+        var (categoryId, offeringIds) = await CategoryWithTwoOfferingsAsync();
+        await AddProviderAsync(ProviderStatus.Published, offeringIds);
+        var newest = await AddProviderAsync(ProviderStatus.Published, offeringIds);
+        var pending = await AddProviderAsync(ProviderStatus.Pending, offeringIds);
+        var client = factory.WithWebHostBuilder(b => b.UseSetting("Launch:LatestCount", "2")).CreateClient();
+
+        var latest = (await GetPrelaunchAsync(client)).GetProperty("latest").EnumerateArray().ToList();
+
+        Assert.Equal(2, latest.Count);
+        Assert.Equal(newest, latest[0].GetProperty("id").GetInt32());
+        Assert.DoesNotContain(latest, p => p.GetProperty("id").GetInt32() == pending);
+        Assert.False(latest[0].TryGetProperty("phoneNumber", out _));
+        var categoryName = Category(await GetPrelaunchAsync(client), categoryId).GetProperty("name").GetString();
+        Assert.Equal(categoryName, latest[0].GetProperty("categoryName").GetString());
+    }
+
     // ---------- Prelaunch switch ----------
 
     [Theory]

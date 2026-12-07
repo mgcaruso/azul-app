@@ -7,8 +7,12 @@ using Microsoft.Extensions.Options;
 
 namespace Azul.Api.Services.Prelaunch;
 
-public class PrelaunchService(AppDbContext dbContext, IOptions<LaunchOptions> options) : IPrelaunchService
+public class PrelaunchService(AppDbContext dbContext, IOptions<LaunchOptions> options, IConfiguration configuration)
+    : IPrelaunchService
 {
+    private readonly string photoBaseUrl = configuration["Photos:BaseUrl"]
+        ?? throw new InvalidOperationException("Missing configuration Photos:BaseUrl.");
+
     // No category is fixed in advance: the candidates are the CategoriesToOpen categories with the most
     // published fichas right now. Categories in ExcludedCategories (e.g. "Otros servicios") are left out.
     public async Task<PrelaunchDto> GetAsync()
@@ -45,6 +49,26 @@ public class PrelaunchService(AppDbContext dbContext, IOptions<LaunchOptions> op
             .Where(c => candidateIds.Contains(c.Id))
             .Sum(c => Math.Min(c.Published, rules.ProvidersPerCategory));
 
+        var latest = await dbContext.Providers
+            .Where(p => p.Status == ProviderStatus.Published)
+            .OrderByDescending(p => p.FirstPublishedAt ?? p.CreatedAt)
+            .ThenByDescending(p => p.Id)
+            .Take(rules.LatestCount)
+            .Select(p => new PrelaunchProviderDto
+            {
+                Id = p.Id,
+                DisplayName = p.DisplayName,
+                CategoryName = p.Offerings
+                    .Select(po => po.Offering.Category)
+                    .OrderByDescending(c => p.Offerings.Count(x => x.Offering.CategoryId == c.Id))
+                    .ThenBy(c => c.Name)
+                    .Select(c => c.Name)
+                    .FirstOrDefault(),
+                PhotoUrl = p.PhotoKey == null ? null : photoBaseUrl + p.PhotoKey,
+                PublishedAt = p.FirstPublishedAt
+            })
+            .ToListAsync();
+
         return new PrelaunchDto
         {
             Published = published,
@@ -53,6 +77,7 @@ public class PrelaunchService(AppDbContext dbContext, IOptions<LaunchOptions> op
             ReadyCategories = categories.Count(c => c.Published >= rules.ProvidersPerCategory),
             Percent = reached * 100 / goal,
             MissingProviders = goal - reached,
+            Latest = latest,
             Categories = ordered
                 .Select(c => new PrelaunchCategoryDto
                 {
