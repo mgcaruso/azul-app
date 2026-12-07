@@ -1,4 +1,4 @@
-namespace Azul.Api.DTOs.Categories;
+﻿namespace Azul.Api.DTOs.Categories;
 
 public class CategoryDto
 {

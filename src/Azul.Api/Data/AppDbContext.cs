@@ -1,4 +1,4 @@
-using Azul.Api.Common.Search;
+﻿using Azul.Api.Common.Search;
 using Azul.Api.Entities;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
@@ -19,7 +19,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ProviderContact> ProviderContacts => Set<ProviderContact>();
     public DbSet<ProviderConsent> ProviderConsents => Set<ProviderConsent>();
     public DbSet<OfferingSuggestion> OfferingSuggestions => Set<OfferingSuggestion>();
-    public DbSet<WaitlistEntry> WaitlistEntries => Set<WaitlistEntry>();
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
     
     public static string FUnaccent(string text) => throw new NotSupportedException();

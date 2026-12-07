@@ -1,4 +1,4 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using Azul.Api.Common.Launch;
 using Azul.Api.Common.Pagination;
 using Azul.Api.Common.Security;

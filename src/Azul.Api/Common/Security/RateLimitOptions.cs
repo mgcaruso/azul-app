@@ -1,4 +1,4 @@
-namespace Azul.Api.Common.Security;
+﻿namespace Azul.Api.Common.Security;
 
 public class RateLimitOptions
 {

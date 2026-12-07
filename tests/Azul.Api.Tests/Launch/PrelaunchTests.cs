@@ -5,7 +5,10 @@ using Azul.Api.Data;
 using Azul.Api.DTOs.Auth;
 using Azul.Api.Entities;
 using Azul.Api.Tests.Auth;
+using Azul.Api.Common.Exceptions;
+using Azul.Api.Services.Waitlist;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -17,7 +20,6 @@ namespace Azul.Api.Tests.Launch;
 public class PrelaunchTests(AuthApiFactory factory)
 {
     private const string WaitlistUrl = "/api/waitlist";
-    private const string AdminWaitlistUrl = "/api/admin/waitlist";
 
     // ---------- Counters ----------
 
@@ -119,23 +121,18 @@ public class PrelaunchTests(AuthApiFactory factory)
     // ---------- Waitlist ----------
 
     [Fact]
-    public async Task Joining_stores_the_email_trimmed_and_lowercase_once()
+    public async Task Joining_sends_the_email_trimmed_and_lowercase_to_the_list()
     {
         var token = Token();
-        var client = factory.CreateClient();
 
-        var first = await client.PostAsJsonAsync(WaitlistUrl, new { email = $"  Ana.{token}@Test.com " });
-        var second = await client.PostAsJsonAsync(WaitlistUrl, new { email = $"ana.{token}@test.com" });
+        var response = await factory.CreateClient().PostAsJsonAsync(WaitlistUrl, new { email = $"  Ana.{token}@Test.com " });
 
-        Assert.Equal(HttpStatusCode.NoContent, first.StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, second.StatusCode);
-        var row = Assert.Single(await LoadEntriesAsync(token));
-        Assert.Equal($"ana.{token}@test.com", row.Email);
-        Assert.False(string.IsNullOrWhiteSpace(row.ConsentVersion));
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Contains($"ana.{token}@test.com", factory.Waitlist.Emails);
     }
 
     [Fact]
-    public async Task Joining_with_the_honeypot_filled_answers_204_and_stores_nothing()
+    public async Task Joining_with_the_honeypot_filled_answers_204_and_sends_nothing()
     {
         var token = Token();
 
@@ -143,7 +140,7 @@ public class PrelaunchTests(AuthApiFactory factory)
             WaitlistUrl, new { email = $"{token}@test.com", website = "http://spam.example" });
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        Assert.Empty(await LoadEntriesAsync(token));
+        Assert.DoesNotContain(factory.Waitlist.Emails, e => e.Contains(token));
     }
 
     [Theory]
@@ -160,29 +157,15 @@ public class PrelaunchTests(AuthApiFactory factory)
     }
 
     [Fact]
-    public async Task The_waitlist_is_only_for_the_admin()
+    public async Task When_the_list_fails_the_api_answers_503_waitlist_unavailable()
     {
-        var anonymous = await factory.CreateClient().GetAsync(AdminWaitlistUrl);
-        var user = await (await SignedInClientAsync()).GetAsync(AdminWaitlistUrl);
+        var client = factory.WithWebHostBuilder(b => b.ConfigureTestServices(services =>
+            services.AddSingleton<IWaitlistSubscriber>(new FailingWaitlistSubscriber()))).CreateClient();
 
-        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, user.StatusCode);
-    }
+        var response = await client.PostAsJsonAsync(WaitlistUrl, new { email = $"{Token()}@test.com" });
 
-    [Fact]
-    public async Task The_admin_lists_the_waitlist_and_can_empty_it()
-    {
-        var token = Token();
-        await factory.CreateClient().PostAsJsonAsync(WaitlistUrl, new { email = $"{token}@test.com" });
-        var admin = await SignedInClientAsync("admin");
-
-        var list = await admin.GetFromJsonAsync<JsonElement>(AdminWaitlistUrl);
-        Assert.Contains(list.EnumerateArray(), e => e.GetProperty("email").GetString() == $"{token}@test.com");
-
-        var deleted = await admin.DeleteAsync(AdminWaitlistUrl);
-
-        Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
-        Assert.Empty(await LoadEntriesAsync(token));
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.Equal("waitlist_unavailable", await ReadCodeAsync(response));
     }
 
     // ---------- Helpers ----------
@@ -251,16 +234,16 @@ public class PrelaunchTests(AuthApiFactory factory)
         return count.GetProperty("published").GetInt32();
     }
 
-    private async Task<List<WaitlistEntry>> LoadEntriesAsync(string token)
-    {
-        using var scope = factory.Services.CreateScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        return await dbContext.WaitlistEntries.Where(w => w.Email.Contains(token)).ToListAsync();
-    }
-
     private static async Task<string?> ReadCodeAsync(HttpResponseMessage response)
     {
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         return json.RootElement.TryGetProperty("code", out var code) ? code.GetString() : null;
     }
+}
+
+// Answers like Brevo when it is down.
+file class FailingWaitlistSubscriber : IWaitlistSubscriber
+{
+    public Task SubscribeAsync(string email) =>
+        throw new ServiceUnavailableException("waitlist_unavailable", "Brevo is down.");
 }

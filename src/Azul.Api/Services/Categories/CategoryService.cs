@@ -1,4 +1,4 @@
-using System.Linq.Expressions;
+﻿using System.Linq.Expressions;
 using Azul.Api.Common.Exceptions;
 using Azul.Api.Data;
 using Azul.Api.DTOs.Categories;

@@ -1,4 +1,4 @@
-using Azul.Api.Common.Launch;
+﻿using Azul.Api.Common.Launch;
 using Azul.Api.Common.Security;
 using Azul.Api.Data;
 using Azul.Api.Services;
@@ -49,6 +49,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IGoogleTokenValidator, GoogleTokenValidator>();
         services.AddSingleton<PhotoProcessor>();
         AddImageStorage(services, configuration);
+        AddWaitlistSubscriber(services, configuration);
 
         services.AddValidatorsFromAssemblyContaining<Program>();
 
@@ -66,5 +67,23 @@ public static class ServiceCollectionExtensions
 
         services.Configure<R2Options>(configuration.GetSection("R2"));
         services.AddSingleton<IImageStorage, R2ImageStorage>();
+    }
+
+    // With a Brevo key, waitlist emails go to the Brevo list; without one (development), only to the log.
+    private static void AddWaitlistSubscriber(IServiceCollection services, IConfiguration configuration)
+    {
+        if (string.IsNullOrWhiteSpace(configuration["Brevo:ApiKey"]))
+        {
+            services.AddSingleton<IWaitlistSubscriber, LogWaitlistSubscriber>();
+            return;
+        }
+
+        services.Configure<BrevoOptions>(configuration.GetSection("Brevo"));
+        services.AddHttpClient<IWaitlistSubscriber, BrevoWaitlistSubscriber>(client =>
+        {
+            client.BaseAddress = new Uri(BrevoWaitlistSubscriber.BaseUrl);
+            client.DefaultRequestHeaders.Add("api-key", configuration["Brevo:ApiKey"]);
+            client.Timeout = TimeSpan.FromSeconds(10);
+        });
     }
 }

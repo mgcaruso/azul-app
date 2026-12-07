@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using Azul.Api.Common.Exceptions;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
@@ -18,6 +18,7 @@ public class AppExceptionHandler(
         {
             NotFoundException => StatusCodes.Status404NotFound,
             NotAvailableYetException => StatusCodes.Status404NotFound,
+            ServiceUnavailableException => StatusCodes.Status503ServiceUnavailable,
             ConflictException => StatusCodes.Status409Conflict,
             ValidationFailedException => StatusCodes.Status400BadRequest,
             UnauthorizedException => StatusCodes.Status401Unauthorized,
