@@ -19,6 +19,10 @@ Admin__BootstrapEmails__0: "mguadalupecaruso@gmail.com"
 # Prelaunch: "true" hides search and public fichas (the API answers 404 not_available_yet).
 # Turn it on together with VITE_PRELAUNCH in the front; set it back to "false" on launch day.
 Launch__IsPrelaunch: "false"
+# Opening rule shown on the prelaunch page: the guide opens when CategoriesToOpen categories have
+# ProvidersPerCategory published fichas each. Change them here and run "Deploy API" (no code change).
+Launch__CategoriesToOpen: "5"
+Launch__ProvidersPerCategory: "8"
 # Waitlist: id of the Brevo contact list (Contacts > Lists, "Lista de espera lanzamiento"). Not secret. The key is the secret Brevo__ApiKey
 # (Secret Manager azul-brevo-api-key, add it to --set-secrets in deploy-api.yml). The API does not start without both.
 Brevo__WaitlistListId: "3"

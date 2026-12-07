@@ -9,19 +9,8 @@ namespace Azul.Api.Services.Categories;
 
 public class CategoryService(AppDbContext dbContext) : ICategoryService
 {
-    // Counts each published ficha once per category, even if it has several services in it.
-    private Expression<Func<Category, CategoryDto>> ToDto =>
-        (c) => new CategoryDto
-        {
-            Id = c.Id,
-            Name = c.Name,
-            OfferingsCount = c.Offerings.Count,
-            PublishedProvidersCount = dbContext.ProviderOfferings
-                .Where(po => po.Offering.CategoryId == c.Id && po.Provider.Status == ProviderStatus.Published)
-                .Select(po => po.ProviderId)
-                .Distinct()
-                .Count()
-        };
+    private static readonly Expression<Func<Category, CategoryDto>> ToDto =
+        (c) => new CategoryDto { Id = c.Id, Name = c.Name, OfferingsCount = c.Offerings.Count };
 
     public async Task<List<CategoryDto>> GetAllAsync()
     {

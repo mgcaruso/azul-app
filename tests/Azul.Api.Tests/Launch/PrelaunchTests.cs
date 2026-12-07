@@ -14,52 +14,74 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Azul.Api.Tests.Launch;
 
-// Prelaunch page: the counters (categories and total), the switch that hides the public catalog, and the waitlist.
+// Prelaunch page: the counters (GET /api/prelaunch), the switch that hides the public catalog, and the waitlist.
 // The database is shared by every test, so the counters are checked as differences, never as absolute numbers.
 [Collection(ApiCollection.Name)]
 public class PrelaunchTests(AuthApiFactory factory)
 {
     private const string WaitlistUrl = "/api/waitlist";
 
-    // ---------- Counters ----------
+    // ---------- Counters (GET /api/prelaunch) ----------
 
     [Fact]
     public async Task Category_count_counts_each_published_ficha_once_and_skips_pending_ones()
     {
         var (categoryId, offeringIds) = await CategoryWithTwoOfferingsAsync();
         var client = factory.CreateClient();
-        var before = await CategoryCountAsync(client, categoryId);
+        var before = CategoryPublished(await GetPrelaunchAsync(client), categoryId);
 
         await AddProviderAsync(ProviderStatus.Published, offeringIds);
         await AddProviderAsync(ProviderStatus.Pending, offeringIds);
 
-        Assert.Equal(before + 1, await CategoryCountAsync(client, categoryId));
+        Assert.Equal(before + 1, CategoryPublished(await GetPrelaunchAsync(client), categoryId));
     }
 
     [Fact]
-    public async Task Category_by_id_has_the_same_count()
-    {
-        var (categoryId, offeringIds) = await CategoryWithTwoOfferingsAsync();
-        await AddProviderAsync(ProviderStatus.Published, offeringIds);
-        var client = factory.CreateClient();
-
-        var one = await client.GetFromJsonAsync<JsonElement>($"/api/categories/{categoryId}");
-
-        Assert.Equal(await CategoryCountAsync(client, categoryId), one.GetProperty("publishedProvidersCount").GetInt32());
-    }
-
-    [Fact]
-    public async Task Provider_count_counts_only_published_fichas()
+    public async Task Total_counts_only_published_fichas()
     {
         var (_, offeringIds) = await CategoryWithTwoOfferingsAsync();
         var client = factory.CreateClient();
-        var before = await PublishedCountAsync(client);
+        var before = (await GetPrelaunchAsync(client)).GetProperty("published").GetInt32();
 
         await AddProviderAsync(ProviderStatus.Published, offeringIds);
         await AddProviderAsync(ProviderStatus.Pending, offeringIds);
         await AddProviderAsync(ProviderStatus.Suspended, offeringIds);
 
-        Assert.Equal(before + 1, await PublishedCountAsync(client));
+        Assert.Equal(before + 1, (await GetPrelaunchAsync(client)).GetProperty("published").GetInt32());
+    }
+
+    [Fact]
+    public async Task The_opening_rule_comes_from_the_config_and_the_percent_stops_at_100()
+    {
+        var (categoryId, offeringIds) = await CategoryWithTwoOfferingsAsync();
+        await AddProviderAsync(ProviderStatus.Published, offeringIds);
+        await AddProviderAsync(ProviderStatus.Published, offeringIds);
+        var client = factory.WithWebHostBuilder(b =>
+        {
+            b.UseSetting("Launch:CategoriesToOpen", "3");
+            b.UseSetting("Launch:ProvidersPerCategory", "1");
+        }).CreateClient();
+
+        var prelaunch = await GetPrelaunchAsync(client);
+
+        Assert.Equal(3, prelaunch.GetProperty("categoriesToOpen").GetInt32());
+        Assert.Equal(1, prelaunch.GetProperty("providersPerCategory").GetInt32());
+        var category = Category(prelaunch, categoryId);
+        Assert.True(category.GetProperty("published").GetInt32() >= 2);
+        Assert.Equal(100, category.GetProperty("percent").GetInt32());
+        Assert.True(prelaunch.GetProperty("readyCategories").GetInt32() >= 1);
+    }
+
+    [Fact]
+    public async Task The_percent_is_published_compared_with_the_goal()
+    {
+        var client = factory.WithWebHostBuilder(b => b.UseSetting("Launch:ProvidersPerCategory", "100000")).CreateClient();
+
+        var prelaunch = await GetPrelaunchAsync(client);
+
+        Assert.All(prelaunch.GetProperty("categories").EnumerateArray(), c =>
+            Assert.Equal(c.GetProperty("published").GetInt32() * 100 / 100000, c.GetProperty("percent").GetInt32()));
+        Assert.Equal(0, prelaunch.GetProperty("readyCategories").GetInt32());
     }
 
     // ---------- Prelaunch switch ----------
@@ -94,7 +116,7 @@ public class PrelaunchTests(AuthApiFactory factory)
     [InlineData("/api/categories/1")]
     [InlineData("/api/categories/1/offerings")]
     [InlineData("/api/offerings?text=plom")]
-    [InlineData("/api/providers/count")]
+    [InlineData("/api/prelaunch")]
     public async Task During_prelaunch_the_catalog_and_the_counters_stay_open(string url)
     {
         var response = await PrelaunchClient().GetAsync(url);
@@ -220,19 +242,14 @@ public class PrelaunchTests(AuthApiFactory factory)
         return provider.Id;
     }
 
-    private static async Task<int> CategoryCountAsync(HttpClient client, int categoryId)
-    {
-        var all = await client.GetFromJsonAsync<JsonElement>("/api/categories");
-        return all.EnumerateArray()
-            .Single(c => c.GetProperty("id").GetInt32() == categoryId)
-            .GetProperty("publishedProvidersCount").GetInt32();
-    }
+    private static async Task<JsonElement> GetPrelaunchAsync(HttpClient client) =>
+        await client.GetFromJsonAsync<JsonElement>("/api/prelaunch");
 
-    private static async Task<int> PublishedCountAsync(HttpClient client)
-    {
-        var count = await client.GetFromJsonAsync<JsonElement>("/api/providers/count");
-        return count.GetProperty("published").GetInt32();
-    }
+    private static JsonElement Category(JsonElement prelaunch, int categoryId) =>
+        prelaunch.GetProperty("categories").EnumerateArray().Single(c => c.GetProperty("id").GetInt32() == categoryId);
+
+    private static int CategoryPublished(JsonElement prelaunch, int categoryId) =>
+        Category(prelaunch, categoryId).GetProperty("published").GetInt32();
 
     private static async Task<string?> ReadCodeAsync(HttpResponseMessage response)
     {

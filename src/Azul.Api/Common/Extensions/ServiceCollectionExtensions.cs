@@ -7,6 +7,7 @@ using Azul.Api.Services.Auth;
 using Azul.Api.Services.Catalog;
 using Azul.Api.Services.Categories;
 using Azul.Api.Services.Images;
+using Azul.Api.Services.Prelaunch;
 using Azul.Api.Services.Offerings;
 using Azul.Api.Services.Providers;
 using Azul.Api.Services.Suggestions;
@@ -33,7 +34,11 @@ public static class ServiceCollectionExtensions
             }
         });
 
-        services.Configure<LaunchOptions>(configuration.GetSection("Launch"));
+        services.AddOptions<LaunchOptions>()
+            .Bind(configuration.GetSection("Launch"))
+            .Validate(o => o.CategoriesToOpen > 0 && o.ProvidersPerCategory > 0,
+                "Launch:CategoriesToOpen and Launch:ProvidersPerCategory must be greater than 0.")
+            .ValidateOnStart();
 
         services.AddScoped<ICategoryService, CategoryService>();
         services.AddScoped<IOfferingService, OfferingService>();
@@ -43,6 +48,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IOfferingSuggestionService, OfferingSuggestionService>();
         services.AddScoped<ICatalogService, CatalogService>();
         services.AddScoped<IWaitlistService, WaitlistService>();
+        services.AddScoped<IPrelaunchService, PrelaunchService>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IAdministratorService, AdministratorService>();
         services.AddSingleton<IPhoneHasher, PhoneHasher>();

@@ -52,14 +52,6 @@ public class ProvidersController(
         return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
     }
 
-    // Only numbers, no data from any ficha: it stays open during the prelaunch.
-    [HttpGet("count")]
-    [ProducesResponseType<ProviderCountDto>(StatusCodes.Status200OK)]
-    public async Task<ActionResult<ProviderCountDto>> Count()
-    {
-        return Ok(await providerReadService.CountAsync());
-    }
-
     [HttpGet("featured")]
     [HiddenDuringPrelaunch]
     [ProducesResponseType<List<ProviderSummaryDto>>(StatusCodes.Status200OK)]
