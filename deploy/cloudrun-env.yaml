@@ -23,6 +23,7 @@ Launch__IsPrelaunch: "false"
 # ProvidersPerCategory published fichas each. Change them here and run "Deploy API" (no code change).
 Launch__CategoriesToOpen: "5"
 Launch__ProvidersPerCategory: "8"
+# Categories left out of the counters (e.g. "Otros servicios") come from appsettings.json (Launch:ExcludedCategories).
 # Waitlist: id of the Brevo contact list (Contacts > Lists, "Lista de espera lanzamiento"). Not secret. The key is the secret Brevo__ApiKey
 # (Secret Manager azul-brevo-api-key, add it to --set-secrets in deploy-api.yml). The API does not start without both.
 Brevo__WaitlistListId: "3"

@@ -12,4 +12,8 @@ public class LaunchOptions
 
     // ...and a category is ready when it has this many published fichas.
     public int ProvidersPerCategory { get; set; } = 8;
+
+    // Categories left out of the prelaunch counters, by name (e.g. "Otros servicios", the catch-all nobody browses).
+    // Set in appsettings.json; Launch__ExcludedCategories__0 in Cloud Run would replace it.
+    public List<string> ExcludedCategories { get; set; } = [];
 }

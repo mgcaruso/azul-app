@@ -9,15 +9,17 @@ namespace Azul.Api.Services.Prelaunch;
 
 public class PrelaunchService(AppDbContext dbContext, IOptions<LaunchOptions> options) : IPrelaunchService
 {
-    // Every category is returned, also the ones nobody shows (the front decides that, e.g. "Otros servicios").
+    // No category is fixed in advance: the candidates are the CategoriesToOpen categories with the most
+    // published fichas right now. Categories in ExcludedCategories (e.g. "Otros servicios") are left out.
     public async Task<PrelaunchDto> GetAsync()
     {
         var rules = options.Value;
+        var excluded = rules.ExcludedCategories;
 
         var published = await dbContext.Providers.CountAsync(p => p.Status == ProviderStatus.Published);
 
         var categories = await dbContext.Categories
-            .OrderBy(c => c.Name)
+            .Where(c => !excluded.Contains(c.Name))
             .Select(c => new
             {
                 c.Id,
@@ -30,19 +32,35 @@ public class PrelaunchService(AppDbContext dbContext, IOptions<LaunchOptions> op
             })
             .ToListAsync();
 
+        // Biggest first; a tie goes by name so the answer is always the same.
+        var ordered = categories
+            .OrderByDescending(c => c.Published)
+            .ThenBy(c => c.Name)
+            .ToList();
+        var candidateIds = ordered.Take(rules.CategoriesToOpen).Select(c => c.Id).ToHashSet();
+
+        // Each candidate counts up to the goal: a category with 12 does not make up for one with 2.
+        var goal = rules.CategoriesToOpen * rules.ProvidersPerCategory;
+        var reached = ordered
+            .Where(c => candidateIds.Contains(c.Id))
+            .Sum(c => Math.Min(c.Published, rules.ProvidersPerCategory));
+
         return new PrelaunchDto
         {
             Published = published,
             CategoriesToOpen = rules.CategoriesToOpen,
             ProvidersPerCategory = rules.ProvidersPerCategory,
             ReadyCategories = categories.Count(c => c.Published >= rules.ProvidersPerCategory),
-            Categories = categories
+            Percent = reached * 100 / goal,
+            MissingProviders = goal - reached,
+            Categories = ordered
                 .Select(c => new PrelaunchCategoryDto
                 {
                     Id = c.Id,
                     Name = c.Name,
                     Published = c.Published,
-                    Percent = Math.Min(100, c.Published * 100 / rules.ProvidersPerCategory)
+                    Percent = Math.Min(100, c.Published * 100 / rules.ProvidersPerCategory),
+                    IsCandidate = candidateIds.Contains(c.Id)
                 })
                 .ToList()
         };

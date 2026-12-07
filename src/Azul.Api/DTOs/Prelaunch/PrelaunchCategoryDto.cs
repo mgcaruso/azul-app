@@ -11,4 +11,7 @@ public class PrelaunchCategoryDto
 
     // Published compared with ProvidersPerCategory, from 0 to 100 (never more, so a bar does not overflow).
     public int Percent { get; set; }
+
+    // One of the CategoriesToOpen categories with the most published fichas (the ones that would open the guide today).
+    public bool IsCandidate { get; set; }
 }

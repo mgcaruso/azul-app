@@ -84,6 +84,50 @@ public class PrelaunchTests(AuthApiFactory factory)
         Assert.Equal(0, prelaunch.GetProperty("readyCategories").GetInt32());
     }
 
+    [Fact]
+    public async Task The_candidates_are_the_categories_with_the_most_fichas_and_set_the_progress()
+    {
+        var (_, offeringIds) = await CategoryWithTwoOfferingsAsync();
+        await AddProviderAsync(ProviderStatus.Published, offeringIds);
+        var client = factory.WithWebHostBuilder(b =>
+        {
+            b.UseSetting("Launch:CategoriesToOpen", "2");
+            b.UseSetting("Launch:ProvidersPerCategory", "3");
+        }).CreateClient();
+
+        var prelaunch = await GetPrelaunchAsync(client);
+
+        var categories = prelaunch.GetProperty("categories").EnumerateArray().ToList();
+        var counts = categories.Select(c => c.GetProperty("published").GetInt32()).ToList();
+        Assert.Equal(counts.OrderByDescending(n => n), counts);
+        var candidates = categories.Where(c => c.GetProperty("isCandidate").GetBoolean()).ToList();
+        Assert.Equal(2, candidates.Count);
+        Assert.Equal(categories.Take(2).Select(c => c.GetProperty("id").GetInt32()),
+            candidates.Select(c => c.GetProperty("id").GetInt32()));
+        var reached = candidates.Sum(c => Math.Min(3, c.GetProperty("published").GetInt32()));
+        Assert.Equal(6 - reached, prelaunch.GetProperty("missingProviders").GetInt32());
+        Assert.Equal(reached * 100 / 6, prelaunch.GetProperty("percent").GetInt32());
+    }
+
+    [Fact]
+    public async Task An_excluded_category_is_left_out_of_the_counters()
+    {
+        var (categoryId, offeringIds) = await CategoryWithTwoOfferingsAsync();
+        await AddProviderAsync(ProviderStatus.Published, offeringIds);
+        string name;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            name = await dbContext.Categories.Where(c => c.Id == categoryId).Select(c => c.Name).FirstAsync();
+        }
+        var client = factory.WithWebHostBuilder(b => b.UseSetting("Launch:ExcludedCategories:0", name)).CreateClient();
+
+        var prelaunch = await GetPrelaunchAsync(client);
+
+        Assert.DoesNotContain(prelaunch.GetProperty("categories").EnumerateArray(),
+            c => c.GetProperty("id").GetInt32() == categoryId);
+    }
+
     // ---------- Prelaunch switch ----------
 
     [Theory]

@@ -13,5 +13,14 @@ public class PrelaunchDto
     // Categories that already have ProvidersPerCategory published fichas.
     public int ReadyCategories { get; set; }
 
+    // Progress towards opening, from 0 to 100: published fichas of the candidate categories, each one counted
+    // up to ProvidersPerCategory, compared with CategoriesToOpen * ProvidersPerCategory.
+    public int Percent { get; set; }
+
+    // Fichas still missing in the candidate categories to open (0 when every candidate is ready).
+    public int MissingProviders { get; set; }
+
+    // Categories, the one with the most published fichas first.
+
     public List<PrelaunchCategoryDto> Categories { get; set; } = [];
 }
