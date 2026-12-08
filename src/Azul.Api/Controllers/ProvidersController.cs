@@ -25,6 +25,19 @@ public class ProvidersController(
         return Ok(await providerReadService.GetByIdAsync(id));
     }
 
+    // The public ficha by the code in its URL. The numeric route above stays so old links
+    // (/prestadores/12) still work: the front looks them up by id and redirects to the code.
+    // The constraint asks for a leading letter (as every code has), so a number only matches
+    // {id:int} and the two routes never clash. "featured" is a literal route and wins over this one.
+    [HttpGet("{code:regex(^[[a-zA-Z]][[a-zA-Z0-9]]{{0,11}}$)}")]
+    [HiddenDuringPrelaunch]
+    [ProducesResponseType<ProviderDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ProviderDto>> GetByPublicCode(string code)
+    {
+        return Ok(await providerReadService.GetByPublicCodeAsync(code));
+    }
+
     [HttpGet("/api/offerings/{offeringId:int}/providers")]
     [HiddenDuringPrelaunch]
     [ProducesResponseType<PagedResult<ProviderSummaryDto>>(StatusCodes.Status200OK)]

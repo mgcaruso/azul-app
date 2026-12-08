@@ -1,10 +1,16 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using Azul.Api.Common.PublicCodes;
 
 namespace Azul.Api.Entities;
 
 public class Provider
 {
     public int Id { get; set; }
+
+    // Code in the public URL (/prestadores/k7Qx2mPa). Set once when the ficha is created and never
+    // changed; Id stays the internal key (admin, foreign keys, /api/me).
+    [MaxLength(PublicCodeGenerator.MaxLength)]
+    public string PublicCode { get; set; } = PublicCodeGenerator.New();
 
     public ProviderType Type { get; set; }
 

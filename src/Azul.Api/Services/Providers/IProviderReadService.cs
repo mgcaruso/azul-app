@@ -7,6 +7,7 @@ namespace Azul.Api.Services.Providers;
 public interface IProviderReadService
 {
     Task<ProviderDto> GetByIdAsync(int id);
+    Task<ProviderDto> GetByPublicCodeAsync(string code);
     Task<MyProviderDto> GetMineAsync(Guid userId);
     Task<AdminProviderDto> GetAdminByIdAsync(int id);
     Task<List<DuplicateGroupDto>> GetDuplicateGroupsAsync();

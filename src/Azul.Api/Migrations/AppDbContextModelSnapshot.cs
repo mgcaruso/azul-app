@@ -247,6 +247,11 @@ namespace Azul.Api.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<string>("PublicCode")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -270,6 +275,9 @@ namespace Azul.Api.Migrations
                     b.HasIndex("FirstPublishedAt")
                         .IsDescending()
                         .HasFilter("\"Status\" = 'Published'");
+
+                    b.HasIndex("PublicCode")
+                        .IsUnique();
 
                     b.HasIndex("UserId")
                         .IsUnique()

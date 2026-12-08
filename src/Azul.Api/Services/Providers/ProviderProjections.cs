@@ -15,6 +15,7 @@ public static class ProviderProjections
         p => new ProviderSummaryDto
         {
             Id = p.Id,
+            PublicCode = p.PublicCode,
             DisplayName = p.DisplayName,
             Type = p.Type,
             PhotoUrl = p.PhotoKey == null ? null : photoBaseUrl + p.PhotoKey,
@@ -36,6 +37,7 @@ public static class ProviderProjections
         p => new ProviderDto
         {
             Id = p.Id,
+            PublicCode = p.PublicCode,
             DisplayName = p.DisplayName,
             Type = p.Type,
             Description = p.Description,
@@ -63,6 +65,7 @@ public static class ProviderProjections
         p => new MyProviderDto
         {
             Id = p.Id,
+            PublicCode = p.PublicCode,
             DisplayName = p.DisplayName,
             FirstName = p.FirstName,
             LastName = p.LastName,
@@ -105,6 +108,7 @@ public static class ProviderProjections
         p => new AdminProviderDto
         {
             Id = p.Id,
+            PublicCode = p.PublicCode,
             DisplayName = p.DisplayName,
             Type = p.Type,
             Description = p.Description,
