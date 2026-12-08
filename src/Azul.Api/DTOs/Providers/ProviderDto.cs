@@ -6,6 +6,9 @@ namespace Azul.Api.DTOs.Providers;
 public class ProviderDto
 {
     public int Id { get; set; }
+
+    // Goes in the public URL (/prestadores/{publicCode}).
+    public required string PublicCode { get; set; }
     public required string DisplayName { get; set; }
     public ProviderType Type { get; set; }
     public string? Description { get; set; }

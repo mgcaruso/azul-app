@@ -7,6 +7,7 @@ namespace Azul.Api.DTOs.Providers;
 public class ProviderSummaryDto
 {
     public int Id { get; set; }
+    public required string PublicCode { get; set; }
     public required string DisplayName { get; set; }
     public ProviderType Type { get; set; }
     public string? PhotoUrl { get; set; }

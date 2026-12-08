@@ -142,6 +142,16 @@ public class ProviderReadService(AppDbContext dbContext, IConfiguration configur
                ?? throw new NotFoundException("provider", id);
     }
 
+    // GET /api/providers/{code}: the public ficha, found by the code in its URL.
+    public async Task<ProviderDto> GetByPublicCodeAsync(string code)
+    {
+        return await dbContext.Providers
+                   .Where(p => p.PublicCode == code && p.Status == ProviderStatus.Published)
+                   .Select(ProviderProjections.ToDto(photoBaseUrl))
+                   .FirstOrDefaultAsync()
+               ?? throw new NotFoundException("provider", code);
+    }
+
 
     // GET /api/offerings/{offeringId}/providers?page=&pageSize=
     public async Task<PagedResult<ProviderSummaryDto>> GetByOfferingAsync(int offeringId, PageQuery pageQuery)

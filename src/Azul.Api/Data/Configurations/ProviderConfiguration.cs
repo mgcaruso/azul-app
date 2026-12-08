@@ -32,6 +32,10 @@ public class ProviderConfiguration : IEntityTypeConfiguration<Provider>
                        "UserId" IS NOT NULL
                        """);
 
+        // Public ficha lookups go by code; unique so two fichas never share a URL.
+        p.HasIndex(x => x.PublicCode)
+            .IsUnique();
+
         p.HasIndex(x => x.FirstPublishedAt)
             .IsDescending()
             .HasFilter("""
