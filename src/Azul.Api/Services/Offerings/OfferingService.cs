@@ -47,16 +47,20 @@ public class OfferingService(AppDbContext dbContext) : IOfferingService
         var ordered = offerings.OrderBy(o => o.Name).ThenBy(o => o.Id);
         if (!string.IsNullOrWhiteSpace(text))
         {
-            var pattern = LikePattern.Contains(text);
-            var startsWith = LikePattern.StartsWith(text);
+            var singular = LikePattern.Singular(text);
+            var pattern = LikePattern.Contains(singular);
+            var startsWith = LikePattern.StartsWith(singular);
+            var wordStart = LikePattern.WordStart(singular);
             offerings = offerings.Where(o =>
                 SearchText.Matches(o.Name, pattern)
                 || o.Keywords.Any(keyword => SearchText.Matches(keyword, pattern)));
 
-            // The names that start with the text come first, so a short word ("pa") shows the most
-            // likely services on the first page; each group keeps the alphabetical order.
+            // Three levels: the name starts with the text, a word of the name starts with it, or it is
+            // only contained (or matched by a keyword). Each level keeps the alphabetical order.
             ordered = offerings
-                .OrderByDescending(o => SearchText.Matches(o.Name, startsWith))
+                .OrderBy(o => SearchText.Matches(o.Name, startsWith)
+                    ? 0
+                    : SearchText.Matches(o.Name, wordStart) ? 1 : 2)
                 .ThenBy(o => o.Name)
                 .ThenBy(o => o.Id);
         }
