@@ -8,6 +8,7 @@ using Azul.Api.Services.Catalog;
 using Azul.Api.Services.Categories;
 using Azul.Api.Services.Images;
 using Azul.Api.Services.Prelaunch;
+using Azul.Api.Services.Sitemap;
 using Azul.Api.Services.Offerings;
 using Azul.Api.Services.Providers;
 using Azul.Api.Services.Suggestions;
@@ -49,6 +50,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ICatalogService, CatalogService>();
         services.AddScoped<IWaitlistService, WaitlistService>();
         services.AddScoped<IPrelaunchService, PrelaunchService>();
+        services.AddScoped<ISitemapService, SitemapService>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IAdministratorService, AdministratorService>();
         services.AddSingleton<IPhoneHasher, PhoneHasher>();
