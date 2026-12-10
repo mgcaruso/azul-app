@@ -12,6 +12,10 @@ public class Offering
     // Other words people use to ask for this service (e.g. the trade instead of the discipline). Search matches them like the name.
     public List<string> Keywords { get; set; } = [];
 
+    // When the service entered the catalog. Set by the database (now()); services that already existed
+    // before this column were backfilled with the initial catalog load date.
+    public DateTime CreatedAt { get; set; }
+
     public required int CategoryId { get; set; }
     public Category Category { get; set; } = null!;
 }
