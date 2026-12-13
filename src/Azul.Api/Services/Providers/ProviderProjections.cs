@@ -97,7 +97,11 @@ public static class ProviderProjections
             CreatedAt = p.CreatedAt,
             FirstPublishedAt = p.FirstPublishedAt,
             Suggestions = p.OfferingSuggestions
-                .Where(s => s.Status == OfferingSuggestionStatus.Pending || s.ResolvedAt >= resolvedSince)
+                // A resolved one is hidden while the owner has suggested the same text again (it would show twice).
+                .Where(s => s.Status == OfferingSuggestionStatus.Pending
+                            || (s.ResolvedAt >= resolvedSince
+                                && !p.OfferingSuggestions.Any(o =>
+                                    o.Status == OfferingSuggestionStatus.Pending && o.NormalizedText == s.NormalizedText)))
                 .OrderBy(s => s.CreatedAt)
                 .ThenBy(s => s.Id)
                 .Select(s => new MySuggestionDto

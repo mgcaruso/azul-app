@@ -339,9 +339,23 @@ public class OfferingSuggestionTests(AuthApiFactory factory)
         var mine = await client.GetFromJsonAsync<JsonElement>(MyProviderUrl);
 
         var suggestions = mine.GetProperty("suggestions").EnumerateArray().ToList();
-        Assert.Equal([$"alfa {token}", $"beta {token}"], suggestions.Select(s => s.GetProperty("text").GetString()).ToArray());
-        Assert.Equal(["Dismissed", "Pending"], suggestions.Select(s => s.GetProperty("status").GetString()).ToArray());
+        Assert.Equal([$"alfa {token}", $"beta {token}"], suggestions.Select(s => s.GetProperty("text").GetString()!).ToArray());
+        Assert.Equal(["Dismissed", "Pending"], suggestions.Select(s => s.GetProperty("status").GetString()!).ToArray());
         Assert.All(suggestions, s => Assert.Equal(JsonValueKind.Null, s.GetProperty("offeringName").ValueKind));
+    }
+
+    [Fact]
+    public async Task My_ficha_hides_a_dismissed_suggestion_while_the_same_text_is_suggested_again()
+    {
+        var token = Token();
+        var (client, _) = await ClientWithProviderAsync(suggestedServices: [$"alfa {token}"]);
+        await AdminClient().PostAsJsonAsync($"{AdminSuggestionsUrl}/dismiss", new { normalizedText = $"alfa {token}" });
+        await client.PutAsJsonAsync(MyProviderUrl, ProviderBody(offeringIds: [OfferingId], suggestedServices: [$"Alfa {token}"]));
+
+        var mine = await client.GetFromJsonAsync<JsonElement>(MyProviderUrl);
+
+        var suggestion = Assert.Single(mine.GetProperty("suggestions").EnumerateArray());
+        Assert.Equal("Pending", suggestion.GetProperty("status").GetString());
     }
 
     [Fact]

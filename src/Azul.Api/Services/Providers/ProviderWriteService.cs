@@ -29,10 +29,11 @@ public class ProviderWriteService(
     {
         ProviderSaveDtoNormalizer.Normalize(providerSaveDto);
 
+        await EnsureHasNoProvider(userId);
+
         var offeringIds = providerSaveDto.OfferingIds.Distinct().ToList();
         await MoveExactMatchesToOfferings(providerSaveDto, offeringIds);
 
-        await EnsureHasNoProvider(userId);
         await EnsureOfferingsExist(offeringIds);
         await EnsureInstagramIsFree(providerSaveDto.InstagramUsername);
 
