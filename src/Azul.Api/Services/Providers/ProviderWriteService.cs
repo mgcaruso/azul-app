@@ -29,9 +29,11 @@ public class ProviderWriteService(
     {
         ProviderSaveDtoNormalizer.Normalize(providerSaveDto);
 
-        var offeringIds = providerSaveDto.OfferingIds.Distinct().ToList();
-
         await EnsureHasNoProvider(userId);
+
+        var offeringIds = providerSaveDto.OfferingIds.Distinct().ToList();
+        await MoveExactMatchesToOfferings(providerSaveDto, offeringIds);
+
         await EnsureOfferingsExist(offeringIds);
         await EnsureInstagramIsFree(providerSaveDto.InstagramUsername);
 
@@ -85,6 +87,8 @@ public class ProviderWriteService(
                        ?? throw new NotFoundException("provider", id);
 
         var offeringIds = providerSaveDto.OfferingIds.Distinct().ToList();
+        // Before the check below: a suggestion that is exactly a catalog service counts as that service.
+        await MoveExactMatchesToOfferings(providerSaveDto, offeringIds);
 
         // A public ficha must keep at least one service from the catalog: suggestions alone do not count until an admin resolves them.
         if (provider.Status == ProviderStatus.Published && offeringIds.Count == 0)
@@ -345,6 +349,54 @@ public class ProviderWriteService(
         provider.Contact.ExtraUrl = dto.ExtraUrl;
         provider.Address = dto.Address;
         provider.Hours = dto.Hours;
+    }
+
+    // A suggested text that is exactly the name or a keyword of a catalog service (same text without tildes or
+    // capitals) is not a suggestion: that service is added to offeringIds and the text is taken out of the request.
+    // The catalog is small (about a hundred rows), so it is loaded once and compared in memory with the same rules.
+    private async Task MoveExactMatchesToOfferings(ProviderSaveDto providerSaveDto, List<int> offeringIds)
+    {
+        if (providerSaveDto.SuggestedServices is not { Count: > 0 } suggestedServices)
+        {
+            return;
+        }
+
+        var catalog = await dbContext.Offerings
+            .OrderBy(o => o.Id)
+            .Select(o => new { o.Id, o.Name, o.Keywords })
+            .ToListAsync();
+
+        // Names first: a service's own name wins over a keyword of another service.
+        var offeringIdByText = new Dictionary<string, int>();
+        foreach (var offering in catalog)
+        {
+            offeringIdByText.TryAdd(OfferingSuggestionText.Normalize(offering.Name), offering.Id);
+        }
+        foreach (var offering in catalog)
+        {
+            foreach (var keyword in offering.Keywords)
+            {
+                offeringIdByText.TryAdd(OfferingSuggestionText.Normalize(keyword), offering.Id);
+            }
+        }
+
+        var remaining = new List<string>();
+        foreach (var text in suggestedServices)
+        {
+            if (offeringIdByText.TryGetValue(OfferingSuggestionText.Normalize(text), out var offeringId))
+            {
+                if (!offeringIds.Contains(offeringId))
+                {
+                    offeringIds.Add(offeringId);
+                }
+            }
+            else
+            {
+                remaining.Add(text);
+            }
+        }
+
+        providerSaveDto.SuggestedServices = remaining;
     }
 
     // Makes the pending suggestions of the ficha match the request (already normalized, without repeats). Null leaves them

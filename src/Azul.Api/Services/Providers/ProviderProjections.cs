@@ -61,7 +61,11 @@ public static class ProviderProjections
                 .ToList()
         };
 
-    public static Expression<Func<Provider, MyProviderDto>> ToMyDto(string photoBaseUrl) =>
+    // How long a resolved suggestion keeps showing in the owner's "Mi ficha".
+    public const int ResolvedSuggestionsDays = 30;
+
+    // resolvedSince: resolved suggestions older than this are left out (pending ones always come).
+    public static Expression<Func<Provider, MyProviderDto>> ToMyDto(string photoBaseUrl, DateTime resolvedSince) =>
         p => new MyProviderDto
         {
             Id = p.Id,
@@ -92,15 +96,20 @@ public static class ProviderProjections
             Status = p.Status,
             CreatedAt = p.CreatedAt,
             FirstPublishedAt = p.FirstPublishedAt,
-            PendingSuggestions = p.OfferingSuggestions
-                .Where(s => s.Status == OfferingSuggestionStatus.Pending)
-                .OrderBy(s => s.Id)
-                .Select(s => s.Text)
-                .ToList(),
-            DismissedSuggestions = p.OfferingSuggestions
-                .Where(s => s.Status == OfferingSuggestionStatus.Dismissed && !p.Offerings.Any())
-                .OrderBy(s => s.Id)
-                .Select(s => s.Text)
+            Suggestions = p.OfferingSuggestions
+                // A resolved one is hidden while the owner has suggested the same text again (it would show twice).
+                .Where(s => s.Status == OfferingSuggestionStatus.Pending
+                            || (s.ResolvedAt >= resolvedSince
+                                && !p.OfferingSuggestions.Any(o =>
+                                    o.Status == OfferingSuggestionStatus.Pending && o.NormalizedText == s.NormalizedText)))
+                .OrderBy(s => s.CreatedAt)
+                .ThenBy(s => s.Id)
+                .Select(s => new MySuggestionDto
+                {
+                    Text = s.Text,
+                    Status = s.Status,
+                    OfferingName = s.Offering == null ? null : s.Offering.Name
+                })
                 .ToList()
         };
 

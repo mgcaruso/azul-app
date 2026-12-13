@@ -106,7 +106,9 @@ public class ProviderReadService(AppDbContext dbContext, IConfiguration configur
     {
         return await dbContext.Providers
                    .Where(p => p.UserId == userId)
-                   .Select(ProviderProjections.ToMyDto(photoBaseUrl))
+                   .Select(ProviderProjections.ToMyDto(
+                       photoBaseUrl,
+                       DateTime.UtcNow.AddDays(-ProviderProjections.ResolvedSuggestionsDays)))
                    .FirstOrDefaultAsync()
                ?? throw new NotFoundException("provider", userId);
     }
