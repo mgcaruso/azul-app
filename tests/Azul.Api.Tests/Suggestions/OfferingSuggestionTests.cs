@@ -152,31 +152,31 @@ public class OfferingSuggestionTests(AuthApiFactory factory)
     }
 
     [Fact]
-    public async Task Create_ficha_with_more_than_three_suggestions_returns_400()
+    public async Task Create_ficha_with_more_than_five_suggestions_returns_400()
     {
         var token = Token();
         var client = await SignedInClientAsync();
 
         var response = await client.PostAsJsonAsync("/api/providers", ProviderBody(
             offeringIds: [],
-            suggestedServices: Enumerable.Range(1, 4).Select(i => $"servicio {i} {token}").ToArray()));
+            suggestedServices: Enumerable.Range(1, 6).Select(i => $"servicio {i} {token}").ToArray()));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Empty(await LoadSuggestionsAsync(token));
     }
 
     [Fact]
-    public async Task Create_ficha_with_three_suggestions_succeeds()
+    public async Task Create_ficha_with_five_suggestions_succeeds()
     {
         var token = Token();
         var client = await SignedInClientAsync();
 
         var response = await client.PostAsJsonAsync("/api/providers", ProviderBody(
             offeringIds: [],
-            suggestedServices: Enumerable.Range(1, 3).Select(i => $"servicio {i} {token}").ToArray()));
+            suggestedServices: Enumerable.Range(1, 5).Select(i => $"servicio {i} {token}").ToArray()));
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        Assert.Equal(3, (await LoadSuggestionsAsync(token)).Count);
+        Assert.Equal(5, (await LoadSuggestionsAsync(token)).Count);
     }
 
     [Theory]
