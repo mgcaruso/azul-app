@@ -17,7 +17,7 @@ public partial class ProviderSaveDtoValidator : AbstractValidator<ProviderSaveDt
     [GeneratedRegex(@"^\+54[1-8]\d{9}$")] private static partial Regex ArgentineLandlineRegex();
     [GeneratedRegex(@"^[a-z0-9._]+$")] private static partial Regex InstagramRegex();
 
-    private const int MaxSuggestedServices = 5;
+    private const int MaxSuggestedServices = 3;
 
     public ProviderSaveDtoValidator()
     {

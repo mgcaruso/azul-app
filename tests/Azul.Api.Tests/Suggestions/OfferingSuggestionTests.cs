@@ -104,7 +104,7 @@ public class OfferingSuggestionTests(AuthApiFactory factory)
         Assert.Equal(0, mine.GetProperty("offerings").GetArrayLength());
         Assert.Equal(
             [$"Plomería {token}", $"gasista {token}"],
-            mine.GetProperty("pendingSuggestions").EnumerateArray().Select(e => e.GetString()!).ToArray());
+            SuggestionTexts(mine, "Pending"));
         var rows = await LoadSuggestionsAsync(token);
         Assert.All(rows, r => Assert.NotNull(r.ProviderId));
         Assert.All(rows, r => Assert.NotNull(r.UserId));
@@ -122,7 +122,7 @@ public class OfferingSuggestionTests(AuthApiFactory factory)
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var mine = await client.GetFromJsonAsync<JsonElement>(MyProviderUrl);
         Assert.Equal(1, mine.GetProperty("offerings").GetArrayLength());
-        Assert.Equal(1, mine.GetProperty("pendingSuggestions").GetArrayLength());
+        Assert.Single(SuggestionTexts(mine, "Pending"));
     }
 
     [Theory]
@@ -152,17 +152,31 @@ public class OfferingSuggestionTests(AuthApiFactory factory)
     }
 
     [Fact]
-    public async Task Create_ficha_with_more_than_five_suggestions_returns_400()
+    public async Task Create_ficha_with_more_than_three_suggestions_returns_400()
     {
         var token = Token();
         var client = await SignedInClientAsync();
 
         var response = await client.PostAsJsonAsync("/api/providers", ProviderBody(
             offeringIds: [],
-            suggestedServices: Enumerable.Range(1, 6).Select(i => $"servicio {i} {token}").ToArray()));
+            suggestedServices: Enumerable.Range(1, 4).Select(i => $"servicio {i} {token}").ToArray()));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Empty(await LoadSuggestionsAsync(token));
+    }
+
+    [Fact]
+    public async Task Create_ficha_with_three_suggestions_succeeds()
+    {
+        var token = Token();
+        var client = await SignedInClientAsync();
+
+        var response = await client.PostAsJsonAsync("/api/providers", ProviderBody(
+            offeringIds: [],
+            suggestedServices: Enumerable.Range(1, 3).Select(i => $"servicio {i} {token}").ToArray()));
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal(3, (await LoadSuggestionsAsync(token)).Count);
     }
 
     [Theory]
@@ -226,7 +240,8 @@ public class OfferingSuggestionTests(AuthApiFactory factory)
         Assert.Equal($"alfa {token}", Assert.Single(rows, r => r.Status == OfferingSuggestionStatus.Dismissed).Text);
         Assert.Equal(3, rows.Count);
         var mine = await client.GetFromJsonAsync<JsonElement>(MyProviderUrl);
-        Assert.Equal(2, mine.GetProperty("pendingSuggestions").GetArrayLength());
+        Assert.Equal(2, SuggestionTexts(mine, "Pending").Length);
+        Assert.Equal([$"alfa {token}"], SuggestionTexts(mine, "Dismissed"));
     }
 
     [Fact]
@@ -305,17 +320,17 @@ public class OfferingSuggestionTests(AuthApiFactory factory)
     }
 
     [Fact]
-    public async Task My_ficha_without_suggestions_returns_an_empty_pending_list()
+    public async Task My_ficha_without_suggestions_returns_an_empty_list()
     {
         var (client, _) = await ClientWithProviderAsync();
 
         var mine = await client.GetFromJsonAsync<JsonElement>(MyProviderUrl);
 
-        Assert.Equal(0, mine.GetProperty("pendingSuggestions").GetArrayLength());
+        Assert.Equal(0, mine.GetProperty("suggestions").GetArrayLength());
     }
 
     [Fact]
-    public async Task Resolved_suggestions_are_not_listed_as_pending_on_my_ficha()
+    public async Task My_ficha_lists_each_suggestion_with_its_status_in_creation_order()
     {
         var token = Token();
         var (client, _) = await ClientWithProviderAsync(suggestedServices: [$"alfa {token}", $"beta {token}"]);
@@ -323,9 +338,43 @@ public class OfferingSuggestionTests(AuthApiFactory factory)
 
         var mine = await client.GetFromJsonAsync<JsonElement>(MyProviderUrl);
 
-        Assert.Equal(
-            [$"beta {token}"],
-            mine.GetProperty("pendingSuggestions").EnumerateArray().Select(e => e.GetString()!).ToArray());
+        var suggestions = mine.GetProperty("suggestions").EnumerateArray().ToList();
+        Assert.Equal([$"alfa {token}", $"beta {token}"], suggestions.Select(s => s.GetProperty("text").GetString()).ToArray());
+        Assert.Equal(["Dismissed", "Pending"], suggestions.Select(s => s.GetProperty("status").GetString()).ToArray());
+        Assert.All(suggestions, s => Assert.Equal(JsonValueKind.Null, s.GetProperty("offeringName").ValueKind));
+    }
+
+    [Fact]
+    public async Task An_assigned_suggestion_shows_on_my_ficha_with_the_offering_name()
+    {
+        var token = Token();
+        var offeringId = await CreateOfferingInNewCategoryAsync(token);
+        var (client, _) = await ClientWithProviderAsync(suggestedServices: [$"alfa {token}"]);
+
+        (await AdminClient().PostAsJsonAsync($"{AdminSuggestionsUrl}/assign",
+            new { normalizedText = $"alfa {token}", offeringId, addAsKeyword = false })).EnsureSuccessStatusCode();
+
+        var mine = await client.GetFromJsonAsync<JsonElement>(MyProviderUrl);
+        var suggestion = Assert.Single(mine.GetProperty("suggestions").EnumerateArray());
+        Assert.Equal("Assigned", suggestion.GetProperty("status").GetString());
+        Assert.Equal($"Offering {token}", suggestion.GetProperty("offeringName").GetString());
+    }
+
+    [Fact]
+    public async Task Suggestions_resolved_more_than_thirty_days_ago_are_not_shown_on_my_ficha()
+    {
+        var token = Token();
+        var (client, providerId) = await ClientWithProviderAsync(
+            offeringIds: [OfferingId], suggestedServices: [$"alfa {token}", $"beta {token}"]);
+        await AdminClient().PostAsJsonAsync($"{AdminSuggestionsUrl}/dismiss", new { normalizedText = $"alfa {token}" });
+        await AdminClient().PostAsJsonAsync($"{AdminSuggestionsUrl}/dismiss", new { normalizedText = $"beta {token}" });
+        await WithDbAsync(db => db.OfferingSuggestions
+            .Where(s => s.ProviderId == providerId && s.NormalizedText == $"alfa {token}")
+            .ExecuteUpdateAsync(u => u.SetProperty(s => s.ResolvedAt, DateTime.UtcNow.AddDays(-31))));
+
+        var mine = await client.GetFromJsonAsync<JsonElement>(MyProviderUrl);
+
+        Assert.Equal([$"beta {token}"], SuggestionTexts(mine, "Dismissed"));
     }
 
     [Fact]
@@ -352,14 +401,12 @@ public class OfferingSuggestionTests(AuthApiFactory factory)
         await AdminClient().PostAsJsonAsync($"{AdminSuggestionsUrl}/dismiss", new { normalizedText = $"alfa {token}" });
 
         var mine = await client.GetFromJsonAsync<JsonElement>(MyProviderUrl);
-        Assert.Empty(mine.GetProperty("pendingSuggestions").EnumerateArray());
-        Assert.Equal(
-            [$"Alfa {token}"],
-            mine.GetProperty("dismissedSuggestions").EnumerateArray().Select(e => e.GetString()!).ToArray());
+        Assert.Empty(SuggestionTexts(mine, "Pending"));
+        Assert.Equal([$"Alfa {token}"], SuggestionTexts(mine, "Dismissed"));
     }
 
     [Fact]
-    public async Task A_dismissed_suggestion_is_not_shown_when_the_ficha_has_a_service()
+    public async Task A_dismissed_suggestion_also_shows_when_the_ficha_has_a_service()
     {
         var token = Token();
         var (client, _) = await ClientWithProviderAsync(offeringIds: [OfferingId], suggestedServices: [$"alfa {token}"]);
@@ -367,7 +414,90 @@ public class OfferingSuggestionTests(AuthApiFactory factory)
         await AdminClient().PostAsJsonAsync($"{AdminSuggestionsUrl}/dismiss", new { normalizedText = $"alfa {token}" });
 
         var mine = await client.GetFromJsonAsync<JsonElement>(MyProviderUrl);
-        Assert.Empty(mine.GetProperty("dismissedSuggestions").EnumerateArray());
+        Assert.Equal([$"alfa {token}"], SuggestionTexts(mine, "Dismissed"));
+    }
+
+    // ---------- A suggestion that is exactly a catalog service ----------
+
+    [Fact]
+    public async Task Create_with_a_suggestion_equal_to_an_offering_name_adds_the_offering_instead()
+    {
+        var token = Token();
+        var offeringId = await CreateOfferingInNewCategoryAsync(token);
+        var client = await SignedInClientAsync();
+
+        // Same name, different capitals.
+        var response = await client.PostAsJsonAsync("/api/providers",
+            ProviderBody(offeringIds: [], suggestedServices: [$"OFFERING {token}"]));
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var providerId = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+        Assert.Equal([offeringId], await ProviderOfferingIdsAsync(providerId));
+        Assert.Empty(await LoadSuggestionsAsync(token));
+    }
+
+    [Fact]
+    public async Task Create_with_a_suggestion_equal_to_a_keyword_adds_the_offering_and_keeps_the_other_suggestions()
+    {
+        var token = Token();
+        var offeringId = await CreateOfferingInNewCategoryAsync(token, keywords: [$"afilador {token}"]);
+        var client = await SignedInClientAsync();
+
+        var response = await client.PostAsJsonAsync("/api/providers", ProviderBody(
+            offeringIds: [OfferingId], suggestedServices: [$"Afilador {token}", $"otra cosa {token}"]));
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var providerId = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+        Assert.Equal(new[] { OfferingId, offeringId }.Order().ToArray(), (await ProviderOfferingIdsAsync(providerId)).ToArray());
+        Assert.Equal($"otra cosa {token}", Assert.Single(await LoadSuggestionsAsync(token)).Text);
+    }
+
+    [Fact]
+    public async Task A_suggestion_equal_to_an_offering_already_chosen_does_not_duplicate_it()
+    {
+        var token = Token();
+        var offeringId = await CreateOfferingInNewCategoryAsync(token);
+        var client = await SignedInClientAsync();
+
+        var response = await client.PostAsJsonAsync("/api/providers",
+            ProviderBody(offeringIds: [offeringId], suggestedServices: [$"offering {token}"]));
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var providerId = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+        Assert.Equal([offeringId], await ProviderOfferingIdsAsync(providerId));
+        Assert.Empty(await LoadSuggestionsAsync(token));
+    }
+
+    [Fact]
+    public async Task Edit_with_a_suggestion_equal_to_a_keyword_adds_the_offering()
+    {
+        var token = Token();
+        var offeringId = await CreateOfferingInNewCategoryAsync(token, keywords: [$"afilador {token}"]);
+        var (client, providerId) = await ClientWithProviderAsync();
+
+        var response = await client.PutAsJsonAsync(MyProviderUrl,
+            ProviderBody(offeringIds: [OfferingId], suggestedServices: [$"afilador {token}"]));
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(new[] { OfferingId, offeringId }.Order().ToArray(), (await ProviderOfferingIdsAsync(providerId)).ToArray());
+        Assert.Empty(await LoadSuggestionsAsync(token));
+    }
+
+    [Fact]
+    public async Task Edit_of_a_published_ficha_can_drop_its_services_if_a_suggestion_is_exactly_a_catalog_service()
+    {
+        var token = Token();
+        var offeringId = await CreateOfferingInNewCategoryAsync(token);
+        var (client, providerId) = await ClientWithProviderAsync();
+        (await AdminClient().PostAsync($"/api/admin/providers/{providerId}/publish", null)).EnsureSuccessStatusCode();
+
+        var response = await client.PutAsJsonAsync(MyProviderUrl,
+            ProviderBody(offeringIds: [], suggestedServices: [$"offering {token}"]));
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal([offeringId], await ProviderOfferingIdsAsync(providerId));
+        Assert.Equal(ProviderStatus.Published, await StatusOfAsync(providerId));
+        Assert.Empty(await LoadSuggestionsAsync(token));
     }
 
     [Fact]
@@ -742,6 +872,13 @@ public class OfferingSuggestionTests(AuthApiFactory factory)
 
     // A unique lowercase token, so each test finds only its own rows in the shared database.
     private static string Token() => Guid.NewGuid().ToString("N")[..16];
+
+    // Texts of the suggestions on "Mi ficha" with the given status ("Pending", "Assigned" or "Dismissed").
+    private static string[] SuggestionTexts(JsonElement mine, string status)
+        => mine.GetProperty("suggestions").EnumerateArray()
+            .Where(s => s.GetProperty("status").GetString() == status)
+            .Select(s => s.GetProperty("text").GetString()!)
+            .ToArray();
 
     private async Task<HttpClient> SignedInClientAsync(string? subject = null)
     {
