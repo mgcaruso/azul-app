@@ -432,9 +432,10 @@ public class OfferingSuggestionTests(AuthApiFactory factory)
     }
 
     // ---------- A suggestion that is exactly a catalog service ----------
+    // Suggestions are only suggestions: even if the text equals a service, the admin resolves it.
 
     [Fact]
-    public async Task Create_with_a_suggestion_equal_to_an_offering_name_adds_the_offering_instead()
+    public async Task Create_with_a_suggestion_equal_to_an_offering_name_keeps_it_as_a_pending_suggestion()
     {
         var token = Token();
         var offeringId = await CreateOfferingInNewCategoryAsync(token);
@@ -442,16 +443,17 @@ public class OfferingSuggestionTests(AuthApiFactory factory)
 
         // Same name, different capitals.
         var response = await client.PostAsJsonAsync("/api/providers",
-            ProviderBody(offeringIds: [], suggestedServices: [$"OFFERING {token}"]));
+            ProviderBody(offeringIds: [OfferingId], suggestedServices: [$"OFFERING {token}"]));
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var providerId = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
-        Assert.Equal([offeringId], await ProviderOfferingIdsAsync(providerId));
-        Assert.Empty(await LoadSuggestionsAsync(token));
+        Assert.Equal([OfferingId], await ProviderOfferingIdsAsync(providerId));
+        Assert.DoesNotContain(offeringId, await ProviderOfferingIdsAsync(providerId));
+        Assert.Equal($"OFFERING {token}", Assert.Single(await LoadSuggestionsAsync(token)).Text);
     }
 
     [Fact]
-    public async Task Create_with_a_suggestion_equal_to_a_keyword_adds_the_offering_and_keeps_the_other_suggestions()
+    public async Task Create_with_a_suggestion_equal_to_a_keyword_keeps_it_as_a_pending_suggestion()
     {
         var token = Token();
         var offeringId = await CreateOfferingInNewCategoryAsync(token, keywords: [$"afilador {token}"]);
@@ -462,28 +464,13 @@ public class OfferingSuggestionTests(AuthApiFactory factory)
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var providerId = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
-        Assert.Equal(new[] { OfferingId, offeringId }.Order().ToArray(), (await ProviderOfferingIdsAsync(providerId)).ToArray());
-        Assert.Equal($"otra cosa {token}", Assert.Single(await LoadSuggestionsAsync(token)).Text);
+        Assert.Equal([OfferingId], await ProviderOfferingIdsAsync(providerId));
+        Assert.DoesNotContain(offeringId, await ProviderOfferingIdsAsync(providerId));
+        Assert.Equal(2, (await LoadSuggestionsAsync(token)).Count);
     }
 
     [Fact]
-    public async Task A_suggestion_equal_to_an_offering_already_chosen_does_not_duplicate_it()
-    {
-        var token = Token();
-        var offeringId = await CreateOfferingInNewCategoryAsync(token);
-        var client = await SignedInClientAsync();
-
-        var response = await client.PostAsJsonAsync("/api/providers",
-            ProviderBody(offeringIds: [offeringId], suggestedServices: [$"offering {token}"]));
-
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        var providerId = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
-        Assert.Equal([offeringId], await ProviderOfferingIdsAsync(providerId));
-        Assert.Empty(await LoadSuggestionsAsync(token));
-    }
-
-    [Fact]
-    public async Task Edit_with_a_suggestion_equal_to_a_keyword_adds_the_offering()
+    public async Task Edit_with_a_suggestion_equal_to_a_keyword_keeps_it_as_a_pending_suggestion()
     {
         var token = Token();
         var offeringId = await CreateOfferingInNewCategoryAsync(token, keywords: [$"afilador {token}"]);
@@ -493,25 +480,23 @@ public class OfferingSuggestionTests(AuthApiFactory factory)
             ProviderBody(offeringIds: [OfferingId], suggestedServices: [$"afilador {token}"]));
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        Assert.Equal(new[] { OfferingId, offeringId }.Order().ToArray(), (await ProviderOfferingIdsAsync(providerId)).ToArray());
-        Assert.Empty(await LoadSuggestionsAsync(token));
+        Assert.DoesNotContain(offeringId, await ProviderOfferingIdsAsync(providerId));
+        Assert.Equal($"afilador {token}", Assert.Single(await LoadSuggestionsAsync(token)).Text);
     }
 
     [Fact]
-    public async Task Edit_of_a_published_ficha_can_drop_its_services_if_a_suggestion_is_exactly_a_catalog_service()
+    public async Task Edit_of_a_published_ficha_cannot_drop_its_services_even_if_a_suggestion_equals_a_catalog_service()
     {
         var token = Token();
-        var offeringId = await CreateOfferingInNewCategoryAsync(token);
+        await CreateOfferingInNewCategoryAsync(token);
         var (client, providerId) = await ClientWithProviderAsync();
         (await AdminClient().PostAsync($"/api/admin/providers/{providerId}/publish", null)).EnsureSuccessStatusCode();
 
         var response = await client.PutAsJsonAsync(MyProviderUrl,
             ProviderBody(offeringIds: [], suggestedServices: [$"offering {token}"]));
 
-        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        Assert.Equal([offeringId], await ProviderOfferingIdsAsync(providerId));
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal(ProviderStatus.Published, await StatusOfAsync(providerId));
-        Assert.Empty(await LoadSuggestionsAsync(token));
     }
 
     [Fact]
