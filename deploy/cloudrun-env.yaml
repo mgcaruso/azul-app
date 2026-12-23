@@ -31,8 +31,8 @@ Brevo__WaitlistListId: "3"
 # data). Replace each "0" with the template id from Brevo (Transactional > Templates). While an id is "0" that email is
 # skipped with a warning in the log, so deploying before creating the templates is safe.
 Notifications__AdminEmail: "contacto@azulencuentra.com.ar"
-Notifications__ProviderPublishedTemplateId: "0"
-Notifications__NewProviderTemplateId: "0"
+Notifications__ProviderPublishedTemplateId: "1"
+Notifications__NewProviderTemplateId: "2"
 Google__ClientId: "648987077606-q129ktjsbdfgr5kquhmaktml9nifv80p.apps.googleusercontent.com"
 
 # El navegador le habla a la API a través del Worker (mismo dominio), así que CORS
