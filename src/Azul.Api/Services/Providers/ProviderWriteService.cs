@@ -4,6 +4,7 @@ using Azul.Api.Data.Configurations;
 using Azul.Api.DTOs.Providers;
 using Azul.Api.Entities;
 using Azul.Api.Services.Images;
+using Azul.Api.Services.Notifications;
 using Azul.Api.Services.Suggestions;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -16,6 +17,7 @@ public class ProviderWriteService(
     IPhoneHasher phoneHasher,
     IImageStorage imageStorage,
     IConfiguration configuration,
+    IProviderNotifier providerNotifier,
     ILogger<ProviderWriteService> logger) : IProviderWriteService
 {
     private const string InstagramUniqueIndex = "IX_ProviderContacts_InstagramUsername";
@@ -62,6 +64,9 @@ public class ProviderWriteService(
 
         // Solo ids y tipo: sin celular ni nombre.
         logger.LogInformation("Alta creada: Id={ProviderId}, Tipo={ProviderType}", provider.Id, provider.Type);
+
+        await NotifySafelyAsync("new ficha", provider.Id,
+            () => providerNotifier.SendNewProviderAsync(new NewProviderNotice(provider.Id, provider.DisplayName)));
 
         return await LoadByIdAsync(provider.Id);
     }
@@ -201,6 +206,8 @@ public class ProviderWriteService(
 
         await EnsureCanBePublishedAsync(providerDb.Id);
 
+        // Only the first publication emails the owner; publishing again after a suspension does not.
+        var isFirstPublication = providerDb.FirstPublishedAt is null;
         var now = DateTime.UtcNow;
         providerDb.Status = ProviderStatus.Published;
         providerDb.FirstPublishedAt ??= now;
@@ -209,6 +216,49 @@ public class ProviderWriteService(
         providerDb.HasUnreviewedChanges = false;
         await dbContext.SaveChangesAsync();
         logger.LogInformation("Ficha {ProviderId} publicada", id);
+
+        if (isFirstPublication)
+        {
+            await NotifySafelyAsync("ficha published", id, () => SendProviderPublishedAsync(providerDb));
+        }
+    }
+
+    // The owner signed in with Google, so their email is on their user. Fichas without a user (dev seed) get no email.
+    private async Task SendProviderPublishedAsync(Provider provider)
+    {
+        var owner = await dbContext.Users
+            .Where(u => u.Id == provider.UserId)
+            .Select(u => new { u.Email, u.DisplayName })
+            .FirstOrDefaultAsync();
+
+        if (string.IsNullOrWhiteSpace(owner?.Email))
+        {
+            logger.LogWarning("Email 'ficha published' not sent for provider {ProviderId}: it has no owner email",
+                provider.Id);
+            return;
+        }
+
+        // Individual fichas greet by their first name; the others by the first name on the Google account.
+        var name = provider.FirstName
+                   ?? owner.DisplayName.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()
+                   ?? provider.DisplayName;
+
+        await providerNotifier.SendProviderPublishedAsync(new ProviderPublishedNotice(
+            provider.Id, owner.Email, name, provider.DisplayName, provider.PublicCode));
+    }
+
+    // Emails run after the change is saved and must never undo it or turn it into an error: a failure is only logged
+    // (the admin can then write to the person by hand). That is why every exception is caught here.
+    private async Task NotifySafelyAsync(string kind, int providerId, Func<Task> send)
+    {
+        try
+        {
+            await send();
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Email '{Kind}' for provider {ProviderId} could not be sent", kind, providerId);
+        }
     }
 
     // POST /api/admin/providers/{id}/mark-reviewed: the admin looked at an edited ficha and it is fine.

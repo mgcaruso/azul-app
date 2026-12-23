@@ -7,6 +7,7 @@ using Azul.Api.Services.Auth;
 using Azul.Api.Services.Catalog;
 using Azul.Api.Services.Categories;
 using Azul.Api.Services.Images;
+using Azul.Api.Services.Notifications;
 using Azul.Api.Services.Prelaunch;
 using Azul.Api.Services.Sitemap;
 using Azul.Api.Services.Offerings;
@@ -58,6 +59,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<PhotoProcessor>();
         AddImageStorage(services, configuration);
         AddWaitlistSubscriber(services, configuration);
+        AddProviderNotifier(services, configuration);
 
         services.AddValidatorsFromAssemblyContaining<Program>();
 
@@ -91,6 +93,26 @@ public static class ServiceCollectionExtensions
         {
             client.BaseAddress = new Uri(BrevoWaitlistSubscriber.BaseUrl);
             client.DefaultRequestHeaders.Add("api-key", configuration["Brevo:ApiKey"]);
+            client.Timeout = TimeSpan.FromSeconds(10);
+        });
+    }
+
+    // With a Brevo key, ficha emails go out through Brevo; without one (development), only to the log.
+    private static void AddProviderNotifier(IServiceCollection services, IConfiguration configuration)
+    {
+        services.Configure<NotificationOptions>(configuration.GetSection("Notifications"));
+
+        if (string.IsNullOrWhiteSpace(configuration["Brevo:ApiKey"]))
+        {
+            services.AddSingleton<IProviderNotifier, LogProviderNotifier>();
+            return;
+        }
+
+        services.AddHttpClient<IProviderNotifier, BrevoProviderNotifier>(client =>
+        {
+            client.BaseAddress = new Uri(BrevoProviderNotifier.BaseUrl);
+            client.DefaultRequestHeaders.Add("api-key", configuration["Brevo:ApiKey"]);
+            // The admin waits for this when publishing, so it must not hang.
             client.Timeout = TimeSpan.FromSeconds(10);
         });
     }
