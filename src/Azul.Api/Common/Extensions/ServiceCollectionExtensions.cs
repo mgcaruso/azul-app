@@ -3,6 +3,7 @@ using Azul.Api.Common.Security;
 using Azul.Api.Data;
 using Azul.Api.Services;
 using Azul.Api.Services.Administrators;
+using Azul.Api.Services.Users;
 using Azul.Api.Services.Auth;
 using Azul.Api.Services.Catalog;
 using Azul.Api.Services.Categories;
@@ -54,6 +55,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ISitemapService, SitemapService>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IAdministratorService, AdministratorService>();
+        services.AddScoped<IAdminUserService, AdminUserService>();
         services.AddSingleton<IPhoneHasher, PhoneHasher>();
         services.AddSingleton<IGoogleTokenValidator, GoogleTokenValidator>();
         services.AddSingleton<PhotoProcessor>();
