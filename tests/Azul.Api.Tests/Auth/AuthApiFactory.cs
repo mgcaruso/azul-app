@@ -1,9 +1,11 @@
 ﻿using Azul.Api.Data;
 using Azul.Api.Services.Auth;
 using Azul.Api.Services.Images;
+using Azul.Api.Services.Notifications;
 using Azul.Api.Services.Waitlist;
 using Azul.Api.Tests.Images;
 using Azul.Api.Tests.Launch;
+using Azul.Api.Tests.Notifications;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -24,6 +26,9 @@ public class AuthApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     // Waitlist emails the API sent to the list (Brevo is never called from the tests).
     public FakeWaitlistSubscriber Waitlist { get; } = new();
+
+    // Ficha emails the API sent (Brevo is never called from the tests).
+    public FakeProviderNotifier Notifier { get; } = new();
 
     public async Task InitializeAsync()
     {
@@ -56,6 +61,7 @@ public class AuthApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.AddSingleton<IGoogleTokenValidator, FakeGoogleTokenValidator>();
             services.AddSingleton<IImageStorage>(ImageStorage);
             services.AddSingleton<IWaitlistSubscriber>(Waitlist);
+            services.AddSingleton<IProviderNotifier>(Notifier);
         });
     }
 
