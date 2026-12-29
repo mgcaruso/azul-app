@@ -45,4 +45,36 @@ public static class ProviderFilters
 
         return providers;
     }
+
+    // Public search: every word (see SearchWords) has to start a word in the name, the description, an offering
+    // name or one of its keywords; a number only counts in the name. A search made only of stop words finds nothing.
+    public static IQueryable<Provider> WhereMatchesWords(this IQueryable<Provider> providers, SearchWords search)
+    {
+        if (!search.HasText)
+        {
+            return providers;
+        }
+
+        if (search.MatchesNothing)
+        {
+            return providers.Where(_ => false);
+        }
+
+        foreach (var number in search.NumberWords)
+        {
+            providers = providers.Where(p => SearchText.MatchesWord(p.DisplayName, number));
+        }
+
+        foreach (var word in search.TextWords)
+        {
+            providers = providers.Where(p =>
+                SearchText.MatchesWord(p.DisplayName, word)
+                || SearchText.MatchesWord(p.Description, word)
+                || p.Offerings.Any(po =>
+                    SearchText.MatchesWord(po.Offering.Name, word)
+                    || po.Offering.Keywords.Any(keyword => SearchText.MatchesWord(keyword, word))));
+        }
+
+        return providers;
+    }
 }

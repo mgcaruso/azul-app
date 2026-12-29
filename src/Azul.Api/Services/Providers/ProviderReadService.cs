@@ -1,5 +1,6 @@
 using Azul.Api.Common.Exceptions;
 using Azul.Api.Common.Pagination;
+using Azul.Api.Common.Search;
 using Azul.Api.DTOs.Catalog;
 using Azul.Api.DTOs.Providers;
 using Azul.Api.Data;
@@ -175,11 +176,11 @@ public class ProviderReadService(AppDbContext dbContext, IConfiguration configur
     }
 
     // Publicados + filtros de la request. Cada filtro que viene suma un Where ("y").
-    // Para texto: SearchText.Matches(columna, LikePattern.Contains(texto)).
-    private IQueryable<Provider> GetPublishedProvidersFiltered(CatalogSearchQuery query)
+    // Text: every word of SearchWords has to match (ProviderFilters.WhereMatchesWords).
+    private IQueryable<Provider> GetPublishedProvidersFiltered(CatalogSearchQuery query, SearchWords search)
     {
         return GetPublishedProviders()
-            .WhereMatchesText(query.Text)
+            .WhereMatchesWords(search)
             .WhereInCategories(query.CategoryIds)
             .WhereType(query.ProviderType);
     }
@@ -190,14 +191,15 @@ public class ProviderReadService(AppDbContext dbContext, IConfiguration configur
     // HasMore = Page * PageSize < Total.
     public async Task<ProviderSearchPageDto> CatalogSearchAsync(CatalogSearchQuery query)
     {
-        var filteredProviders = GetPublishedProvidersFiltered(query);
+        var search = SearchWords.Parse(query.Text);
+        var filteredProviders = GetPublishedProvidersFiltered(query, search);
 
         // Total de todos los que cumplen los filtros, antes de paginar.
         var total = await filteredProviders.CountAsync();
 
         // El orden va antes del Select.
         var page = await filteredProviders
-            .OrderBySort(query.SortBy)
+            .OrderBySearch(query.SortBy, search)
             .Select(ProviderProjections.ToSummaryDto(photoBaseUrl))
             .PaginateAsync(query);
 
@@ -231,7 +233,7 @@ public class ProviderReadService(AppDbContext dbContext, IConfiguration configur
     public async Task<List<ProviderSummaryDto>> GetFeaturedAsync()
     {
         var providersDb = await GetPublishedProviders()
-            .SortByFeatured()
+            .SortByProfileCompleteness()
             .Take(FeaturedLimit)
             .Select(ProviderProjections.ToSummaryDto(photoBaseUrl))
             .ToListAsync();

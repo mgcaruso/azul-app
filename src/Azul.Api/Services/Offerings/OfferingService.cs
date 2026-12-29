@@ -70,6 +70,17 @@ public class OfferingService(AppDbContext dbContext) : IOfferingService
             .PaginateAsync(query);
     }
 
+    // The services suggested next to the results of GET /api/search, with the same word rules as the providers.
+    public async Task<List<OfferingListItemDto>> SuggestAsync(SearchWords search, int limit)
+    {
+        return await dbContext.Offerings
+            .WhereMatchesWords(search)
+            .OrderBySearch(search)
+            .Take(limit)
+            .Select(ToListItemDto)
+            .ToListAsync();
+    }
+
     public async Task<OfferingDto> GetByIdAsync(int id)
     {
         return await dbContext.Offerings

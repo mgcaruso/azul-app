@@ -17,7 +17,7 @@ public class CatalogSearchQuery : PageQuery
     public ProviderType? ProviderType { get; set; }
     
 
-    public ProviderSort SortBy { get; set; } = ProviderSort.Featured;
+    public ProviderSort SortBy { get; set; } = ProviderSort.Relevance;
     
     
 }
