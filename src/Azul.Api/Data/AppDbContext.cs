@@ -33,6 +33,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
         modelBuilder.HasDbFunction(() => FUnaccent(default!)).HasName("f_unaccent");
         modelBuilder.HasDbFunction(() => SearchText.Matches(default, default!)).HasName("f_matches");
+        modelBuilder.HasDbFunction(() => SearchText.MatchesWord(default, default!)).HasName("f_matches_word");
 
         // La configuración de cada entidad está en Data/Configurations.
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);

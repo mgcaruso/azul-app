@@ -1,5 +1,5 @@
+using Azul.Api.Common.Search;
 using Azul.Api.DTOs.Catalog;
-using Azul.Api.DTOs.Offerings;
 using Azul.Api.Services.Offerings;
 using Azul.Api.Services.Providers;
 
@@ -26,18 +26,15 @@ public class CatalogService(IOfferingService offeringService, IProviderReadServi
     {
         var providers = await providerReadService.CatalogSearchAsync(query);
 
-        // Sin texto no se sugieren servicios: SearchAsync de servicios devolvería todos.
-        if (string.IsNullOrWhiteSpace(query.Text))
+        // Without text no services are suggested: every service would match.
+        var search = SearchWords.Parse(query.Text);
+        if (!search.HasText)
         {
             return new CatalogSearchResponseDto { Providers = providers };
         }
 
-        var offerings = await offeringService.SearchAsync(new OfferingSearchQuery
-        {
-            Text = query.Text,
-            PageSize = MatchingOfferingsLimit
-        });
+        var offerings = await offeringService.SuggestAsync(search, MatchingOfferingsLimit);
 
-        return new CatalogSearchResponseDto { Providers = providers, Offerings = offerings.Items };
+        return new CatalogSearchResponseDto { Providers = providers, Offerings = offerings };
     }
 }
