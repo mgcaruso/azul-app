@@ -55,7 +55,7 @@ public class ProviderPhotoService(
         // Only after saving: if anything failed before, the ficha still shows the old photo.
         if (oldKey is not null)
         {
-            await imageStorage.DeleteQuietlyAsync(oldKey, logger);
+            await imageStorage.ArchiveQuietlyAsync(oldKey, logger);
         }
 
         logger.LogInformation("Photo uploaded for ficha {ProviderId}", provider.Id);
@@ -96,7 +96,7 @@ public class ProviderPhotoService(
         }
 
         await dbContext.SaveChangesAsync();
-        await imageStorage.DeleteQuietlyAsync(oldKey, logger);
+        await imageStorage.ArchiveQuietlyAsync(oldKey, logger);
         logger.LogInformation("Photo removed from ficha {ProviderId}", provider.Id);
     }
 

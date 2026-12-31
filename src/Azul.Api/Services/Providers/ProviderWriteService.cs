@@ -121,7 +121,7 @@ public class ProviderWriteService(
     // DELETE /api/admin/providers/{id} and DELETE /api/me/provider
     public async Task DeleteAsync(int id)
     {
-        // Read before deleting: the photo file is removed once the row is gone.
+        // Read before deleting: the photo file moves to deleted/ once the row is gone.
         var photoKey = await dbContext.Providers
             .Where(p => p.Id == id)
             .Select(p => p.PhotoKey)
@@ -154,7 +154,7 @@ public class ProviderWriteService(
 
         if (photoKey is not null)
         {
-            await imageStorage.DeleteQuietlyAsync(photoKey, logger);
+            await imageStorage.ArchiveQuietlyAsync(photoKey, logger);
         }
     }
 

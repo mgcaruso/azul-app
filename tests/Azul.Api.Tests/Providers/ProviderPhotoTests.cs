@@ -5,6 +5,7 @@ using System.Text.Json;
 using Azul.Api.Data;
 using Azul.Api.DTOs.Auth;
 using Azul.Api.Entities;
+using Azul.Api.Services.Images;
 using Azul.Api.Tests.Auth;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -63,7 +64,7 @@ public class ProviderPhotoTests(AuthApiFactory factory)
     }
 
     [Fact]
-    public async Task A_new_upload_uses_a_new_key_and_deletes_the_old_file()
+    public async Task A_new_upload_uses_a_new_key_and_moves_the_old_file_to_deleted()
     {
         var (client, providerId) = await ClientWithProviderAsync();
         await client.PutAsync(MyPhotoUrl, PhotoForm(ImageBytes(SKEncodedImageFormat.Jpeg)));
@@ -74,6 +75,7 @@ public class ProviderPhotoTests(AuthApiFactory factory)
         var secondKey = (await LoadProviderAsync(providerId)).PhotoKey!;
         Assert.NotEqual(firstKey, secondKey);
         Assert.False(factory.ImageStorage.Files.ContainsKey(firstKey));
+        Assert.True(factory.ImageStorage.Files.ContainsKey(ImageStorageExtensions.DeletedKeyFor(firstKey)));
         Assert.True(factory.ImageStorage.Files.ContainsKey(secondKey));
     }
 
@@ -165,10 +167,11 @@ public class ProviderPhotoTests(AuthApiFactory factory)
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         Assert.Null((await LoadProviderAsync(providerId)).PhotoKey);
         Assert.False(factory.ImageStorage.Files.ContainsKey(key));
+        Assert.True(factory.ImageStorage.Files.ContainsKey(ImageStorageExtensions.DeletedKeyFor(key)));
     }
 
     [Fact]
-    public async Task Deleting_the_ficha_deletes_its_photo_file()
+    public async Task Deleting_the_ficha_moves_its_photo_file_to_deleted()
     {
         var (client, providerId) = await ClientWithProviderAsync();
         await client.PutAsync(MyPhotoUrl, PhotoForm(ImageBytes(SKEncodedImageFormat.Jpeg)));
@@ -177,6 +180,7 @@ public class ProviderPhotoTests(AuthApiFactory factory)
         await client.DeleteAsync(MyProviderUrl);
 
         Assert.False(factory.ImageStorage.Files.ContainsKey(key));
+        Assert.True(factory.ImageStorage.Files.ContainsKey(ImageStorageExtensions.DeletedKeyFor(key)));
     }
 
     // ---------- "Editada" mark ----------
@@ -282,6 +286,7 @@ public class ProviderPhotoTests(AuthApiFactory factory)
         Assert.Null(provider.PhotoKey);
         Assert.Equal(ProviderStatus.Published, provider.Status);
         Assert.False(factory.ImageStorage.Files.ContainsKey(key));
+        Assert.True(factory.ImageStorage.Files.ContainsKey(ImageStorageExtensions.DeletedKeyFor(key)));
     }
 
     [Fact]
