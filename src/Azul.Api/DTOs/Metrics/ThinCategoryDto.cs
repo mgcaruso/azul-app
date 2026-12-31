@@ -4,7 +4,7 @@ public class ThinCategoryDto
 {
     public int Id { get; set; }
 
-    public required string Name { get; set; }
+    public string Name { get; set; } = "";
 
     // Published fichas with at least one service in this category (each ficha counted once).
     public int Published { get; set; }

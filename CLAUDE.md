@@ -26,7 +26,7 @@ Las decisiones de producto viven en el **documento maestro** del proyecto (`azul
 - **Validación de entrada con FluentValidation**, un validador por DTO en `Validators/` (`<Dto>Validator`). Las entidades usan DataAnnotations solo para el esquema (`[MaxLength]`, etc.).
 - **Sin `CancellationToken`** en servicios ni controladores por ahora.
 - Lógica en `Services/<Entidad>/` detrás de una interfaz; los controladores solo hacen el camino feliz. Los servicios reciben el `userId` como parámetro, no leen `HttpContext`.
-- Consultas: proyección a DTO con `Select` (sin traer entidades enteras), paginación por offset con `Common/Pagination` (`hasMore`, sin total), evitar N+1. Sin caché por ahora.
+- Consultas: proyección a DTO con `Select` (sin traer entidades enteras), paginación por offset con `Common/Pagination` (`hasMore`, sin total), evitar N+1. Sin caché, salvo las métricas del panel admin (5 minutos en memoria).
 - El servicio se llama **`Offering`** en C# y en la base; la URL pública sigue siendo `/api/services`.
 
 ## Errores

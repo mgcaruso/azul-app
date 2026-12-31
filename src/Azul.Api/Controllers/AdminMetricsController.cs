@@ -16,4 +16,12 @@ public class AdminMetricsController(IMetricsService metricsService) : AdminContr
     {
         return await metricsService.GetAdminMetricsAsync(query.Days);
     }
+
+    [HttpGet("comparison")]
+    [ProducesResponseType<MetricsComparisonDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<MetricsComparisonDto>> GetComparison([FromQuery] MetricsComparisonQuery query)
+    {
+        return await metricsService.GetComparisonAsync(query.Since!.Value);
+    }
 }

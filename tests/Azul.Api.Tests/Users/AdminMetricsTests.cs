@@ -56,6 +56,41 @@ public class AdminMetricsTests(AuthApiFactory factory)
         Assert.True(metrics.WeeklyNewProviders[^1].WeekStart <= DateOnly.FromDateTime(DateTime.UtcNow.AddHours(-3)));
     }
 
+    [Fact]
+    public async Task Comparison_without_since_returns_400()
+    {
+        var admin = await SignInAdminAsync();
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.GetAsync($"{MetricsUrl}/comparison")).StatusCode);
+    }
+
+    // The collection runs one test at a time, so everything created after "since" belongs to this test.
+    [Fact]
+    public async Task Comparison_counts_the_accounts_created_since_that_moment()
+    {
+        var admin = await SignInAdminAsync();
+        var since = DateTimeOffset.UtcNow;
+        var owner = factory.CreateClient();
+        await SignInAsync(owner, Guid.NewGuid().ToString("N"));
+        (await owner.PostAsJsonAsync("/api/providers", new
+        {
+            type = "Individual",
+            firstName = "Ana",
+            lastName = "Test",
+            phoneNumber = $"+549228{Random.Shared.Next(1_000_000, 9_999_999)}",
+            offeringIds = new[] { 1 },
+            acceptedTerms = true
+        })).EnsureSuccessStatusCode();
+
+        var response = await admin.GetAsync($"{MetricsUrl}/comparison?since={Uri.EscapeDataString(since.ToString("O"))}");
+        response.EnsureSuccessStatusCode();
+        var comparison = (await response.Content.ReadFromJsonAsync<MetricsComparisonDto>(JsonOptions))!;
+
+        Assert.Equal(1, comparison.After.Accounts);
+        Assert.Equal(1, comparison.After.SameDaySignups);
+        Assert.Equal(100, comparison.After.SameDayPercent);
+    }
+
     private async Task<HttpClient> SignInAdminAsync()
     {
         var client = factory.CreateClient();

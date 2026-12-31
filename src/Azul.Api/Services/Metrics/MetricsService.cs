@@ -17,6 +17,9 @@ public class MetricsService(AppDbContext dbContext, IOptions<LaunchOptions> laun
 
     private const int WeeksShown = 8;
 
+    // A ficha sent within this time of creating the account counts as one sitting of the signup.
+    private static readonly TimeSpan SameDayLimit = TimeSpan.FromHours(24);
+
     // Argentina has no daylight saving time.
     private static readonly TimeSpan ArgentinaOffset = TimeSpan.FromHours(-3);
 
@@ -28,6 +31,57 @@ public class MetricsService(AppDbContext dbContext, IOptions<LaunchOptions> laun
             return CalculateAsync(days);
         });
         return dto!;
+    }
+
+    public async Task<MetricsComparisonDto> GetComparisonAsync(DateTimeOffset since)
+    {
+        var dto = await cache.GetOrCreateAsync($"admin-metrics-comparison:{since.UtcTicks}", entry =>
+        {
+            entry.AbsoluteExpirationRelativeToNow = CacheDuration;
+            return CalculateComparisonAsync(since.UtcDateTime);
+        });
+        return dto!;
+    }
+
+    private async Task<MetricsComparisonDto> CalculateComparisonAsync(DateTime since)
+    {
+        var now = DateTime.UtcNow;
+
+        return new MetricsComparisonDto
+        {
+            GeneratedAt = now,
+            Before = await GetCohortAsync(since - (now - since), since),
+            After = await GetCohortAsync(since, now)
+        };
+    }
+
+    private async Task<MetricsCohortDto> GetCohortAsync(DateTime from, DateTime to)
+    {
+        var adminIds = AdminUserIds();
+        var accounts = await dbContext.Users
+            .Where(u => !adminIds.Contains(u.Id) && u.CreatedAt >= from && u.CreatedAt < to)
+            .Select(u => new
+            {
+                u.CreatedAt,
+                SentAt = u.Provider == null ? (DateTime?)null : u.Provider.CreatedAt
+            })
+            .ToListAsync();
+
+        var sameDay = accounts
+            .Where(a => a.SentAt != null && a.SentAt.Value - a.CreatedAt < SameDayLimit)
+            .Select(a => (a.SentAt!.Value - a.CreatedAt).TotalMinutes)
+            .ToList();
+
+        return new MetricsCohortDto
+        {
+            From = from,
+            To = to,
+            Accounts = accounts.Count,
+            WithProvider = accounts.Count(a => a.SentAt != null),
+            SameDaySignups = sameDay.Count,
+            SameDayPercent = accounts.Count == 0 ? null : sameDay.Count * 100 / accounts.Count,
+            MedianSignupMinutes = Median(sameDay)
+        };
     }
 
     private async Task<AdminMetricsDto> CalculateAsync(int? days)
@@ -60,12 +114,20 @@ public class MetricsService(AppDbContext dbContext, IOptions<LaunchOptions> laun
             .Select(p => new { Sent = p.CreatedAt, AccountCreated = p.User!.CreatedAt })
             .ToListAsync();
 
+        var sameDay = signupTimes
+            .Select(t => t.Sent - t.AccountCreated)
+            .Where(elapsed => elapsed < SameDayLimit)
+            .Select(elapsed => elapsed.TotalMinutes)
+            .ToList();
+
         return new MetricsSummaryDto
         {
             NewAccounts = await users.CountAsync(u => u.CreatedAt >= since),
             ProvidersSent = await providers.CountAsync(p => p.CreatedAt >= since),
             ProvidersPublished = await providers.CountAsync(p => p.FirstPublishedAt >= since),
-            MedianSignupMinutes = Median(signupTimes.Select(t => (t.Sent - t.AccountCreated).TotalMinutes))
+            SameDaySignups = sameDay.Count,
+            ReturnedLater = signupTimes.Count - sameDay.Count,
+            MedianSignupMinutes = Median(sameDay)
         };
     }
 

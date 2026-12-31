@@ -10,11 +10,11 @@ public class AdminMetricsDto
     // When the numbers were calculated. The answer is cached for a few minutes.
     public DateTime GeneratedAt { get; set; }
 
-    public required MetricsSummaryDto Summary { get; set; }
+    public MetricsSummaryDto Summary { get; set; } = new();
 
-    public required MetricsAttentionDto Attention { get; set; }
+    public MetricsAttentionDto Attention { get; set; } = new();
 
-    public required ProvidersByStatusDto ByStatus { get; set; }
+    public ProvidersByStatusDto ByStatus { get; set; } = new();
 
     // Last 8 weeks (Monday to Sunday, Argentina time), oldest first, the current week last.
     public List<WeeklyCountDto> WeeklyNewProviders { get; set; } = [];
