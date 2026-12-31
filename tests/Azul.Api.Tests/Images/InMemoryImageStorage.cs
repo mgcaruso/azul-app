@@ -20,4 +20,14 @@ public class InMemoryImageStorage : IImageStorage
         Files.TryRemove(key, out _);
         return Task.CompletedTask;
     }
+
+    public Task ArchiveAsync(string key)
+    {
+        if (Files.TryRemove(key, out var content))
+        {
+            Files[ImageStorageExtensions.DeletedKeyFor(key)] = content;
+        }
+
+        return Task.CompletedTask;
+    }
 }

@@ -1,3 +1,4 @@
+using System.Net;
 using Amazon.Runtime;
 using Amazon.S3;
 using Amazon.S3.Model;
@@ -33,6 +34,27 @@ public sealed class R2ImageStorage(IOptions<R2Options> options) : IImageStorage,
 
     public async Task DeleteAsync(string key)
     {
+        await s3.DeleteObjectAsync(bucket, key);
+    }
+
+    // R2 has no "move": copy to deleted/{key}, then delete the original. If the copy fails, nothing is deleted.
+    public async Task ArchiveAsync(string key)
+    {
+        try
+        {
+            await s3.CopyObjectAsync(new CopyObjectRequest
+            {
+                SourceBucket = bucket,
+                SourceKey = key,
+                DestinationBucket = bucket,
+                DestinationKey = ImageStorageExtensions.DeletedKeyFor(key)
+            });
+        }
+        catch (AmazonS3Exception ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            return;
+        }
+
         await s3.DeleteObjectAsync(bucket, key);
     }
 

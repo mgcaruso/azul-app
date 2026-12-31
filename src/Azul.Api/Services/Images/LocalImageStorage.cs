@@ -20,5 +20,19 @@ public class LocalImageStorage(IWebHostEnvironment environment) : IImageStorage
         return Task.CompletedTask;
     }
 
+    public Task ArchiveAsync(string key)
+    {
+        var source = PathFor(key);
+        if (!File.Exists(source))
+        {
+            return Task.CompletedTask;
+        }
+
+        var destination = PathFor(ImageStorageExtensions.DeletedKeyFor(key));
+        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+        File.Move(source, destination, overwrite: true);
+        return Task.CompletedTask;
+    }
+
     private string PathFor(string key) => Path.Combine(root, key);
 }
