@@ -10,6 +10,7 @@ using Azul.Api.Services.Categories;
 using Azul.Api.Services.Images;
 using Azul.Api.Services.Notifications;
 using Azul.Api.Services.Prelaunch;
+using Azul.Api.Services.Metrics;
 using Azul.Api.Services.Sitemap;
 using Azul.Api.Services.Offerings;
 using Azul.Api.Services.Providers;
@@ -52,6 +53,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ICatalogService, CatalogService>();
         services.AddScoped<IWaitlistService, WaitlistService>();
         services.AddScoped<IPrelaunchService, PrelaunchService>();
+        services.AddScoped<IMetricsService, MetricsService>();
+        services.AddMemoryCache();
         services.AddScoped<ISitemapService, SitemapService>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IAdministratorService, AdministratorService>();
