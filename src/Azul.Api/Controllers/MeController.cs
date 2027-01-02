@@ -2,6 +2,7 @@
 using Azul.Api.DTOs.Auth;
 using Azul.Api.DTOs.Providers;
 using Azul.Api.Services.Auth;
+using Azul.Api.Services.Auth.GooglePhoto;
 using Azul.Api.Services.Providers;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -16,7 +17,8 @@ public class MeController(
     IAuthService authService,
     IProviderReadService providerReadService,
     IProviderWriteService providerWriteService,
-    IProviderPhotoService providerPhotoService) : ControllerBase
+    IProviderPhotoService providerPhotoService,
+    IGooglePhotoService googlePhotoService) : ControllerBase
 {
     // A bit over the 5 MB photo limit, so a slightly bigger file still reaches the service and gets photo_too_large.
     private const long PhotoRequestLimitBytes = 10 * 1024 * 1024;
@@ -27,6 +29,25 @@ public class MeController(
     public async Task<ActionResult<MeDto>> Get()
     {
         return Ok(await authService.GetMeAsync(User));
+    }
+
+    // The Google account picture at 512 px, to offer it as the ficha photo (the front crops and uploads it).
+    // 204 when there is nothing to offer: no picture, Google's default initial, or it could not be downloaded.
+    [HttpGet("google-photo")]
+    [EnableRateLimiting("google-photo")]
+    [ProducesResponseType(typeof(byte[]), StatusCodes.Status200OK, "image/jpeg", "image/png", "image/webp")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
+    public async Task<ActionResult> GetGooglePhoto(CancellationToken cancellationToken)
+    {
+        var photo = await googlePhotoService.GetAsync(User.GetUserId(), cancellationToken);
+        if (photo is null)
+        {
+            return NoContent();
+        }
+
+        return File(photo.Bytes, photo.ContentType);
     }
 
     // La ficha de quien ingresó, con su estado (en revisión, publicada...). 404 si todavía no creó una.
