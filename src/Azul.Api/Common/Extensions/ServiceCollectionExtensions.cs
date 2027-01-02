@@ -5,6 +5,7 @@ using Azul.Api.Services;
 using Azul.Api.Services.Administrators;
 using Azul.Api.Services.Users;
 using Azul.Api.Services.Auth;
+using Azul.Api.Services.Auth.GooglePhoto;
 using Azul.Api.Services.Catalog;
 using Azul.Api.Services.Categories;
 using Azul.Api.Services.Images;
@@ -62,6 +63,11 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IPhoneHasher, PhoneHasher>();
         services.AddSingleton<IGoogleTokenValidator, GoogleTokenValidator>();
         services.AddSingleton<PhotoProcessor>();
+        services.AddScoped<IGooglePhotoService, GooglePhotoService>();
+        // Only Google's picture hosts (checked in GooglePictureUrl), no redirects, and it must not hang the step.
+        services.AddHttpClient<IGooglePictureFetcher, GooglePictureFetcher>(client =>
+                client.Timeout = TimeSpan.FromSeconds(5))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         AddImageStorage(services, configuration);
         AddWaitlistSubscriber(services, configuration);
         AddProviderNotifier(services, configuration);

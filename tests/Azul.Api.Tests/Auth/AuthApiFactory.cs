@@ -1,5 +1,6 @@
 ﻿using Azul.Api.Data;
 using Azul.Api.Services.Auth;
+using Azul.Api.Services.Auth.GooglePhoto;
 using Azul.Api.Services.Images;
 using Azul.Api.Services.Notifications;
 using Azul.Api.Services.Waitlist;
@@ -30,6 +31,9 @@ public class AuthApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     // Ficha emails the API sent (Brevo is never called from the tests).
     public FakeProviderNotifier Notifier { get; } = new();
 
+    // Google account pictures (Google is never called from the tests).
+    public FakeGooglePictureFetcher GooglePictures { get; } = new();
+
     public async Task InitializeAsync()
     {
         // Antes de levantar la API, porque al arrancar siembra el catálogo y necesita las tablas.
@@ -49,6 +53,7 @@ public class AuthApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("RateLimit:SuggestionPerHour", "1000");
         builder.UseSetting("RateLimit:WaitlistPerHour", "1000");
         builder.UseSetting("RateLimit:PhotoUploadPerHour", "1000");
+        builder.UseSetting("RateLimit:GooglePhotoPerHour", "1000");
         // The general per-IP limit (300 a minute) is for real traffic; the whole suite comes from one address.
         builder.UseSetting("RateLimit:PublicPerMinute", "100000");
         // En cada pedido, para que "cerrar sesión en todos lados" se note sin esperar 5 minutos.
@@ -62,6 +67,7 @@ public class AuthApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.AddSingleton<IImageStorage>(ImageStorage);
             services.AddSingleton<IWaitlistSubscriber>(Waitlist);
             services.AddSingleton<IProviderNotifier>(Notifier);
+            services.AddSingleton<IGooglePictureFetcher>(GooglePictures);
         });
     }
 

@@ -46,6 +46,14 @@ public static class RateLimitingExtensions
                     _ => new FixedWindowRateLimiterOptions
                         { PermitLimit = rateLimit.PhotoUploadPerHour, Window = TimeSpan.FromHours(1) }));
 
+            options.AddPolicy("google-photo", context =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    context.User.Identity?.IsAuthenticated == true
+                        ? $"user:{context.User.FindFirstValue(ClaimTypes.NameIdentifier)}"
+                        : $"ip:{context.Connection.RemoteIpAddress?.ToString() ?? "unknown"}",
+                    _ => new FixedWindowRateLimiterOptions
+                        { PermitLimit = rateLimit.GooglePhotoPerHour, Window = TimeSpan.FromHours(1) }));
+
             options.AddPolicy("offering-suggestion", context =>
                 RateLimitPartition.GetFixedWindowLimiter(
                     context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
