@@ -12,10 +12,10 @@ public class OfferingsController(IOfferingService offeringService) : ControllerB
 {
     [HttpGet]
     [EnableRateLimiting("search")]
-    [ProducesResponseType<PagedResult<OfferingListItemDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<OfferingSearchPageDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<PagedResult<OfferingListItemDto>>> Search([FromQuery] OfferingSearchQuery query)
+    public async Task<ActionResult<OfferingSearchPageDto>> Search([FromQuery] OfferingSearchQuery query)
     {
         return Ok(await offeringService.SearchAsync(query));
     }

@@ -37,6 +37,59 @@ public class OfferingSearchTests(AuthApiFactory factory)
         Assert.Equal([$"{token}s alfa", $"Zeta {token}s", $"Aa x{token}y"], names);
     }
 
+    [Fact]
+    public async Task Returns_the_total_and_the_count_per_category_for_the_text()
+    {
+        var token = Guid.NewGuid().ToString("N")[..8];
+        var (first, second) = await TwoCategoryIdsAsync();
+        await AddOfferingsAsync(first, $"{token} uno", $"{token} dos", $"{token} tres");
+        await AddOfferingsAsync(second, $"{token} cuatro");
+
+        var all = await SearchAsync($"text={token}&pageSize=2");
+
+        Assert.Equal(2, all.GetProperty("items").GetArrayLength());
+        Assert.True(all.GetProperty("hasMore").GetBoolean());
+        Assert.Equal(4, all.GetProperty("total").GetInt32());
+        var counts = all.GetProperty("categoryCounts").EnumerateArray()
+            .ToDictionary(c => c.GetProperty("categoryId").GetInt32(), c => c.GetProperty("count").GetInt32());
+        Assert.Equal(new Dictionary<int, int> { [first] = 3, [second] = 1 }, counts);
+    }
+
+    [Fact]
+    public async Task With_a_category_the_total_is_that_category_and_the_counts_keep_every_category()
+    {
+        var token = Guid.NewGuid().ToString("N")[..8];
+        var (first, second) = await TwoCategoryIdsAsync();
+        await AddOfferingsAsync(first, $"{token} uno", $"{token} dos");
+        await AddOfferingsAsync(second, $"{token} tres");
+
+        var page = await SearchAsync($"text={token}&categoryId={second}");
+
+        Assert.Equal(1, page.GetProperty("total").GetInt32());
+        Assert.Equal(2, page.GetProperty("categoryCounts").GetArrayLength());
+    }
+
+    private async Task<JsonElement> SearchAsync(string queryString)
+    {
+        return await factory.CreateClient().GetFromJsonAsync<JsonElement>($"/api/offerings?{queryString}");
+    }
+
+    private async Task<(int First, int Second)> TwoCategoryIdsAsync()
+    {
+        using var scope = factory.Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var ids = await dbContext.Categories.OrderBy(c => c.Id).Select(c => c.Id).Take(2).ToListAsync();
+        return (ids[0], ids[1]);
+    }
+
+    private async Task AddOfferingsAsync(int categoryId, params string[] names)
+    {
+        using var scope = factory.Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        dbContext.Offerings.AddRange(names.Select(name => new Offering { Name = name, CategoryId = categoryId }));
+        await dbContext.SaveChangesAsync();
+    }
+
     private async Task<string[]> SearchNamesAsync(string text)
     {
         var response = await factory.CreateClient()

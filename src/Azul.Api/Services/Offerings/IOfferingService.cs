@@ -6,7 +6,7 @@ namespace Azul.Api.Services.Offerings;
 
 public interface IOfferingService
 {
-    Task<PagedResult<OfferingListItemDto>> SearchAsync(OfferingSearchQuery query);
+    Task<OfferingSearchPageDto> SearchAsync(OfferingSearchQuery query);
     Task<List<OfferingListItemDto>> SuggestAsync(SearchWords search, int limit);
     Task<OfferingDto> GetByIdAsync(int id);
     Task<List<OfferingSummaryDto>> GetByCategoryAsync(int categoryId);

@@ -27,47 +27,73 @@ public class OfferingService(AppDbContext dbContext) : IOfferingService
             Category = new CategoryRefDto { Id = o.Category.Id, Name = o.Category.Name }
         };
 
-    public async Task<PagedResult<OfferingListItemDto>> SearchAsync(OfferingSearchQuery query)
+    public async Task<OfferingSearchPageDto> SearchAsync(OfferingSearchQuery query)
     {
-        IQueryable<Offering> offerings = dbContext.Offerings;
-
         if (query.CategoryId is not null)
         {
-            var categoryId = query.CategoryId.Value;
-            var categoryExists = await dbContext.Categories.AnyAsync(c => c.Id == categoryId);
+            var categoryExists = await dbContext.Categories.AnyAsync(c => c.Id == query.CategoryId.Value);
             if (!categoryExists)
             {
-                throw new NotFoundException("category", categoryId);
+                throw new NotFoundException("category", query.CategoryId.Value);
             }
-
-            offerings = offerings.Where(o => o.CategoryId == categoryId);
         }
 
+        IQueryable<Offering> matching = dbContext.Offerings;
         var text = query.Text?.Trim();
-        var ordered = offerings.OrderBy(o => o.Name).ThenBy(o => o.Id);
-        if (!string.IsNullOrWhiteSpace(text))
+        var hasText = !string.IsNullOrWhiteSpace(text);
+        var singular = hasText ? LikePattern.Singular(text!) : "";
+        if (hasText)
         {
-            var singular = LikePattern.Singular(text);
             var pattern = LikePattern.Contains(singular);
-            var startsWith = LikePattern.StartsWith(singular);
-            var wordStart = LikePattern.WordStart(singular);
-            offerings = offerings.Where(o =>
+            matching = matching.Where(o =>
                 SearchText.Matches(o.Name, pattern)
                 || o.Keywords.Any(keyword => SearchText.Matches(keyword, pattern)));
+        }
 
+        // Per category with the text only, so they stay the same whichever category is chosen.
+        var categoryCounts = await matching
+            .GroupBy(o => o.CategoryId)
+            .Select(g => new OfferingCategoryCountDto { CategoryId = g.Key, Count = g.Count() })
+            .OrderBy(c => c.CategoryId)
+            .ToListAsync();
+
+        var filtered = query.CategoryId is null
+            ? matching
+            : matching.Where(o => o.CategoryId == query.CategoryId.Value);
+
+        IOrderedQueryable<Offering> ordered;
+        if (hasText)
+        {
+            var startsWith = LikePattern.StartsWith(singular);
+            var wordStart = LikePattern.WordStart(singular);
             // Three levels: the name starts with the text, a word of the name starts with it, or it is
             // only contained (or matched by a keyword). Each level keeps the alphabetical order.
-            ordered = offerings
+            ordered = filtered
                 .OrderBy(o => SearchText.Matches(o.Name, startsWith)
                     ? 0
                     : SearchText.Matches(o.Name, wordStart) ? 1 : 2)
                 .ThenBy(o => o.Name)
                 .ThenBy(o => o.Id);
         }
+        else
+        {
+            ordered = filtered.OrderBy(o => o.Name).ThenBy(o => o.Id);
+        }
 
-        return await ordered
-            .Select(ToListItemDto)
-            .PaginateAsync(query);
+        var page = await ordered.Select(ToListItemDto).PaginateAsync(query);
+        var total = query.CategoryId is null
+            ? categoryCounts.Sum(c => c.Count)
+            : categoryCounts.FirstOrDefault(c => c.CategoryId == query.CategoryId.Value)?.Count ?? 0;
+
+        return new OfferingSearchPageDto
+        {
+            Items = page.Items,
+            Page = page.Page,
+            PageSize = page.PageSize,
+            HasMore = page.HasMore,
+            Total = total,
+            CategoryCounts = categoryCounts
+        };
     }
 
     // The services suggested next to the results of GET /api/search, with the same word rules as the providers.
